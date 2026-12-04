@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         findingsCard = card()
         addGap(findingsCard, label("EXECUTABLE INSPECTION", 12f, cyan, true), 8)
         addGap(findingsCard, label("No game folder selected yet.", 13f, muted), 0)
-        addGap(content, findings, 16)
+        addGap(content, findingsCard, 16)
 
         val performance = card()
         addGap(performance, label("TARGET DEVICE", 12f, cyan, true), 8)
@@ -194,7 +194,6 @@ class MainActivity : Activity() {
 
     private fun renderFindings(folderName: String, results: List<String>) {
         findingsCard.removeAllViews()
-        findingsCard.removeViews(1, (findingsCard.childCount - 1).coerceAtLeast(0))
         findingsCard.addView(TextView(this).apply {
             text = "Folder: $folderName"
             textSize = 13f
