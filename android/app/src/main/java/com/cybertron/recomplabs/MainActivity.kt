@@ -22,6 +22,11 @@ class MainActivity : Activity() {
     private lateinit var findingsCard: LinearLayout
     private val prefs by lazy { getSharedPreferences("cybertron_recomp", MODE_PRIVATE) }
     private val pickFolderRequest = 4102
+    private external fun nativeVulkanReport(): String
+
+    companion object {
+        init { System.loadLibrary("vulkan_probe") }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,20 +123,19 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Reports Android-advertised capabilities only; this does not identify or validate the active GPU driver. */
+    /** Runs a native Vulkan loader and physical-device query; never modifies system drivers. */
     private fun graphicsDriverReport(): String {
         val features = packageManager.systemAvailableFeatures.filter { it.name != null }.associate { it.name!! to it.version }
-        val vulkanVersion = features["android.hardware.vulkan.version"]
-        val vulkanLevel = features["android.hardware.vulkan.level"]
+        val native = runCatching { nativeVulkanReport() }.getOrElse { "Native Vulkan probe failed: ${it.javaClass.simpleName}: ${it.message ?: "unknown"}" }
         return buildString {
             append("Android API: ").append(android.os.Build.VERSION.SDK_INT).append('\n')
             append("Supported ABIs: ").append(android.os.Build.SUPPORTED_ABIS.joinToString()).append('\n')
-            append("Vulkan feature version: ").append(vulkanVersion ?: "not advertised").append('\n')
-            append("Vulkan hardware level: ").append(vulkanLevel ?: "not advertised").append('\n')
-            append("Driver policy: system Vulkan first. No replacement driver is installed in this build.")
+            append("Advertised Vulkan version: ").append(features["android.hardware.vulkan.version"] ?: "not advertised").append('\n')
+            append("Advertised Vulkan level: ").append(features["android.hardware.vulkan.level"] ?: "not advertised").append('\n')
+            append("Native Vulkan probe:\n").append(native).append('\n')
+            append("Policy: system driver first; no system files are modified and no fallback driver is installed.")
         }
     }
-
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
