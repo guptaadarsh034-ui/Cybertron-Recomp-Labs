@@ -23,16 +23,16 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK and build tools
+      - name: Install Android SDK, NDK and CMake
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
       - name: Build Android ARM64 research app
         run: gradle -p android :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
-      - name: Verify and package APK
+      - name: Verify APK identity, version and native Vulkan probe
         shell: bash
         run: |
           set -euo pipefail
@@ -41,12 +41,13 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -F "package: name='com.cybertron.recomplabs'" >/dev/null
-          echo "$BADGING" | grep -F "versionName='0.10.0'" >/dev/null
+          echo "$BADGING" | grep -F "versionName='0.12.0'" >/dev/null
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libvulkan_probe.so" >/dev/null
           mkdir -p dist
-          cp "$APK" dist/cybertron-recomp-labs-v0.10.0-local-import-research.apk
+          cp "$APK" dist/cybertron-recomp-labs-v0.12.0-arm64-vulkan-diagnostic.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: cybertron-recomp-labs-v0.10.0-local-import-research
+          name: cybertron-recomp-labs-v0.12.0-arm64-vulkan-diagnostic
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
