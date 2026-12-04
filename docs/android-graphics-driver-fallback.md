@@ -1,12 +1,12 @@
 # Android Graphics Driver Detection and Fallback Policy
 
-Status: v0.11.0 groundwork. This is a design and diagnostic update, not a claim that a replacement driver is operational.
+Status: v0.12.0 native Vulkan diagnostic groundwork. This is a design and diagnostic update, not a claim that a replacement driver is operational.
 
 ## Default: Android system driver
 
 Android owns the GPU kernel driver and vendor userspace stack. Cybertron Recomp must not overwrite, patch, or replace system files. It should use the system Vulkan implementation first when a native probe confirms the required capabilities.
 
-The app now reports Android API level, supported ABIs, and Android-advertised Vulkan feature level/version. These are capability hints only; they do not identify the active Vulkan ICD or prove that Vulkan or Direct3D rendering works.
+The app now calls a native NDK Vulkan probe to create a Vulkan instance, enumerate physical devices, report vendor/device IDs, device name, API/driver versions, and selected advertised device extensions. Android API level, supported ABIs, and Android-advertised Vulkan feature level/version are also reported. Enumeration does not prove rendering, swapchain presentation, DXVK, or game compatibility.
 
 ## Fallback policy
 
@@ -17,7 +17,7 @@ The app now reports Android API level, supported ABIs, and Android-advertised Vu
 
 ## Required validation
 
-- Detect GPU vendor/device identity and Vulkan physical-device properties natively.
+- [x] Detect GPU vendor/device identity and Vulkan physical-device properties natively.
 - Check Vulkan version, required extensions, formats, and device limits.
 - Match optional driver packages to GPU family, Android ABI, OS version, and runtime ABI.
 - Run a Vulkan clear/present test, then a Direct3D 9 test through the selected translation layer.
@@ -32,9 +32,9 @@ Turnip is a candidate, not a guaranteed fix. The exact GPU ID, firmware, Android
 
 - [x] Android-advertised Vulkan feature and ABI diagnostic in app UI.
 - [x] System driver designated as default policy.
-- [ ] Native Vulkan physical-device and extension probe.
+- [x] Native Vulkan physical-device and selected extension probe.
 - [ ] Verified Turnip build/device compatibility matrix.
 - [ ] Isolated driver installer with integrity verification and rollback.
 - [ ] Vulkan and Direct3D 9 render tests on target phone.
 
-Until the remaining checks pass, the app must not claim to repair broken system drivers or guarantee graphics compatibility.
+The native probe is diagnostic only. It does not repair broken system drivers, install Turnip, create a rendering surface, test swapchain presentation, or guarantee graphics compatibility. Those require separate implementations and on-device tests.
