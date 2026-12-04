@@ -1,6 +1,6 @@
 # Third-party Runtime Component Intake
 
-Status date: 2026-12-04
+Status date: 2026-12-04 (v0.11.0 graphics diagnostic update)
 Branch: `pc-compatibility`
 
 This file is the intake gate for runtime code and binary payloads. It is deliberately not a download script: no component may be fetched, bundled, or installed until its exact version, source, integrity metadata, licence, notices, and redistribution terms are verified.
@@ -25,7 +25,7 @@ Static findings recorded in [the GameHub Lite audit](../docs/gamehub-lite-apk-au
 | ARM64 x86 translation | [Box64](https://github.com/ptitSeb/box64) | Candidate only | Confirm it supports the required guest process and selected Wine build |
 | 32-bit x86 guest execution | To be determined | **Blocking unknown** | Demonstrate PE32 execution on ARM64; do not infer support from WoW64 DLL folders |
 | Direct3D 9 translation | [DXVK](https://github.com/doitsujin/dxvk) | Candidate only | Exact version, Vulkan requirements, licence and D3D9 render test on target phone |
-| Adreno Vulkan driver | [Mesa Turnip](https://gitlab.freedesktop.org/mesa/mesa) | Candidate only | Device/GPU compatibility, Android packaging, exact build and licence |
+| Android system graphics driver | Android Vulkan/OpenGL system stack | Capability diagnostic added; native probe pending | Vulkan device/extension probe and real render test |\n| Adreno Vulkan fallback | [Mesa Turnip](https://gitlab.freedesktop.org/mesa/mesa) | Candidate only; not bundled | Exact GPU/device/Android match, isolated packaging, hashes, licence and render test |
 | Audio | [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/) or a verified Android-native bridge | Not selected | Guest-to-Android audio routing, latency, licence and audible test |
 | Archive/decompression | Zstandard / verified upstream implementation | Not selected | Pin version, licence, archive path-safety tests and integrity verification |
 
@@ -54,4 +54,4 @@ Do not add arbitrary third-party binaries to Git, Android assets, or CI. Do not 
 
 ## Current status
 
-No GameHub Lite binary has been copied. No Wine, CPU translator, DXVK, Turnip, or audio runtime has yet been integrated into Cybertron Recomp. The current Android app remains the local game-folder picker and PE-header inspector. This intake file prevents unverified components from being mistaken for integrated functionality.
+No GameHub Lite binary has been copied. v0.11.0 adds Android-advertised graphics capability reporting and a system-driver-first policy, but no native Vulkan probe or replacement driver. No Wine, CPU translator, DXVK, Turnip, or audio runtime has yet been integrated. The current Android app remains the local game-folder picker and PE-header inspector. This intake file prevents unverified components from being mistaken for integrated functionality.
