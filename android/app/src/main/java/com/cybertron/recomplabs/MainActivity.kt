@@ -1,14 +1,27 @@
 package com.cybertron.recomplabs
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.documentfile.provider.DocumentFile
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class MainActivity : Activity() {
+    private lateinit var content: LinearLayout
+    private lateinit var statusText: TextView
+    private val prefs by lazy { getSharedPreferences("cybertron_recomp", MODE_PRIVATE) }
+    private val pickFolderRequest = 4102
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bg = 0xFF080D16.toInt()
@@ -24,7 +37,7 @@ class MainActivity : Activity() {
         fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
         fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
             TextView(this).apply {
-                this.text = value
+                text = value
                 textSize = size
                 setTextColor(color)
                 if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -37,49 +50,176 @@ class MainActivity : Activity() {
                 cornerRadius = dp(14).toFloat()
             }
         }
-        fun addGap(parent: LinearLayout, child: android.view.View, bottom: Int) {
+        fun addGap(parent: LinearLayout, child: View, bottom: Int) {
             parent.addView(child, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(bottom) })
         }
 
-        val page = LinearLayout(this).apply {
+        content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(24), dp(20), dp(28))
             setBackgroundColor(bg)
         }
-        addGap(page, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(page, label("EARLY ANDROID LAUNCHER • VERSION 0.8.0", 11f, cyan, true), 6)
-        addGap(page, label("PC COMPATIBILITY • ANDROID ARM64", 12f, muted, true), 20)
+        addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.9.0", 11f, cyan, true), 6)
+        addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
-        addGap(status, label("CURRENT DEVELOPMENT ROUTE", 12f, cyan, true), 10)
-        addGap(status, label("Windows PC version → Wine-compatible runtime → ARM64 translation → Vulkan", 15f, text, true), 10)
-        addGap(status, label("APP STATUS: This launcher opens. The game does not boot yet; the compatibility runtime is not integrated.", 13f, orange, true), 0)
-        addGap(page, status, 16)
+        addGap(status, label("DEVELOPMENT STATUS", 12f, cyan, true), 10)
+        addGap(status, label("The Android app can now select a local game folder and inspect Windows executable headers.", 14f, text, true), 8)
+        statusText = label("GAME EXECUTION: Not available yet. Wine, x86 translation and Direct3D 9 graphics integration are not included in this build.", 13f, orange, true)
+        addGap(status, statusText, 0)
+        addGap(content, status, 16)
 
-        val note = card()
-        addGap(note, label("GAME FILES", 12f, cyan, true), 8)
-        addGap(note, label("A future game-import feature will let you select your own Windows PC game installation. Game files stay on your device and are never included in this APK or the repository.", 13f, text), 0)
-        addGap(page, note, 16)
+        val importCard = card()
+        addGap(importCard, label("LOCAL GAME FOLDER", 12f, cyan, true), 8)
+        addGap(importCard, label("Choose the folder containing your own PC installation. The app only reads file names and executable headers; it does not upload, modify or package game files.", 13f, text), 12)
+        val pickButton = Button(this).apply {
+            this.text = "SELECT PC GAME FOLDER"
+            setOnClickListener { openFolderPicker() }
+        }
+        addGap(importCard, pickButton, 10)
+        addGap(content, importCard, 16)
+
+        val findings = card()
+        addGap(findings, label("EXECUTABLE INSPECTION", 12f, cyan, true), 8)
+        addGap(findings, label("No game folder selected yet.", 13f, muted), 0)
+        addGap(content, findings, 16)
 
         val performance = card()
-        addGap(performance, label("PERFORMANCE PLAN", 12f, cyan, true), 8)
-        addGap(performance, label("Testing will measure CPU and GPU load, graphics-driver compatibility, shader compilation, frame pacing, memory use, and thermal behaviour. The 18–22 FPS goal is experimental, not guaranteed.", 13f, text), 0)
-        addGap(page, performance, 16)
+        addGap(performance, label("TARGET DEVICE", 12f, cyan, true), 8)
+        addGap(performance, label("OPPO F29 5G • Snapdragon 6 Gen 1 • 8 GB RAM. Actual game performance and the 18–22 FPS goal remain unverified.", 13f, text), 0)
+        addGap(content, performance, 16)
 
         val legal = card()
-        addGap(legal, label("THIRD-PARTY COMPONENTS", 12f, cyan, true), 8)
-        addGap(legal, label("Only components with compatible licences may be bundled. Required licence agreements must be shown for user acceptance; the app will not sign or accept agreements automatically.", 13f, text), 0)
-        addGap(page, legal, 16)
+        addGap(legal, label("INDEPENDENT COMPONENTS", 12f, cyan, true), 8)
+        addGap(legal, label("No original game files or proprietary GameHub files are included. Runtime components must be independently sourced and redistributed under their licences.", 13f, text), 0)
+        addGap(content, legal, 16)
+        addGap(content, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
 
-        addGap(page, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(bg)
-            addView(page)
+            addView(content)
         }
         setContentView(scroll)
+
+        prefs.getString("game_tree_uri", null)?.let { saved ->
+            runCatching { inspectFolder(Uri.parse(saved)) }
+                .onFailure { statusText.text = "Saved folder access expired. Please select the game folder again." }
+        }
+    }
+
+    private fun openFolderPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, pickFolderRequest)
+    }
+
+    @Deprecated("Deprecated by Android, retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickFolderRequest || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+        prefs.edit().putString("game_tree_uri", uri.toString()).apply()
+        inspectFolder(uri)
+    }
+
+    private fun inspectFolder(uri: Uri) {
+        val root = DocumentFile.fromTreeUri(this, uri)
+            ?: throw IllegalStateException("Android could not open the selected folder.")
+        val found = mutableListOf<DocumentFile>()
+        fun walk(folder: DocumentFile, depth: Int) {
+            if (depth > 4 || found.size >= 300) return
+            folder.listFiles().forEach { item ->
+                if (item.isDirectory) walk(item, depth + 1)
+                else if (item.isFile && item.name?.endsWith(".exe", ignoreCase = true) == true) {
+                    found.add(item)
+                }
+            }
+        }
+        walk(root, 0)
+        val results = found.map { file ->
+            val name = file.name ?: "unnamed.exe"
+            "$name — \${inspectPe(file.uri)}"
+        }
+        renderFindings(root.name ?: "Selected folder", results)
+    }
+
+    private fun inspectPe(uri: Uri): String {
+        return try {
+            val descriptor = contentResolver.openFileDescriptor(uri, "r")
+                ?: return "could not open file"
+            descriptor.use { pfd ->
+                FileInputStream(pfd.fileDescriptor).channel.use { channel ->
+                    val dos = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+                    while (dos.hasRemaining() && channel.read(dos) > 0) { }
+                    if (dos.hasRemaining()) return "file too small"
+                    dos.flip()
+                    if (dos.get(0) != 'M'.code.toByte() || dos.get(1) != 'Z'.code.toByte()) {
+                        return "not a Windows PE executable"
+                    }
+                    val peOffset = dos.getInt(0x3C)
+                    if (peOffset < 64 || peOffset > channel.size() - 26) return "invalid PE header"
+                    channel.position(peOffset.toLong())
+                    val header = ByteBuffer.allocate(26).order(ByteOrder.LITTLE_ENDIAN)
+                    while (header.hasRemaining() && channel.read(header) > 0) { }
+                    if (header.hasRemaining()) return "truncated PE header"
+                    header.flip()
+                    if (header.get().toInt() != 'P'.code || header.get().toInt() != 'E'.code ||
+                        header.get().toInt() != 0 || header.get().toInt() != 0) {
+                        return "invalid PE signature"
+                    }
+                    val machine = header.short.toInt() and 0xFFFF
+                    header.position(24)
+                    val optionalMagic = header.short.toInt() and 0xFFFF
+                    when {
+                        machine == 0x014C && optionalMagic == 0x010B -> "32-bit x86 Windows executable"
+                        machine == 0x8664 && optionalMagic == 0x020B -> "64-bit x86-64 Windows executable"
+                        machine == 0xAA64 && optionalMagic == 0x020B -> "ARM64 Windows executable"
+                        else -> "PE detected (machine=0x\${machine.toString(16)}, optional=0x\${optionalMagic.toString(16)})"
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            "inspection failed: \${e.message ?: "unknown error"}"
+        }
+    }
+
+    private fun renderFindings(folderName: String, results: List<String>) {
+        val findingsCard = content.getChildAt(5) as? LinearLayout ?: return
+        findingsCard.removeViews(1, (findingsCard.childCount - 1).coerceAtLeast(0))
+        findingsCard.addView(TextView(this).apply {
+            text = "Folder: $folderName"
+            textSize = 13f
+            setTextColor(0xFFEAF1F8.toInt())
+        })
+        if (results.isEmpty()) {
+            findingsCard.addView(TextView(this).apply {
+                text = "No .exe files found within the first four folder levels."
+                textSize = 13f
+                setTextColor(0xFFFFBD69.toInt())
+            })
+        } else {
+            results.take(40).forEach { result ->
+                findingsCard.addView(TextView(this).apply {
+                    text = result
+                    textSize = 12f
+                    setTextColor(0xFFEAF1F8.toInt())
+                    setPadding(0, 8, 0, 8)
+                })
+            }
+            if (results.size > 40) findingsCard.addView(TextView(this).apply {
+                text = "Showing first 40 of \${results.size} executables."
+                textSize = 12f
+                setTextColor(0xFF9AAABD.toInt())
+            })
+        }
+        statusText.text = "FOLDER INSPECTED: \${results.size} Windows executable candidate(s) found. This is file analysis only; the game cannot launch until the compatibility runtime is integrated."
     }
 }
