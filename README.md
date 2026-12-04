@@ -2,9 +2,21 @@
 
 **Cybertron Recomp** is an independent research project exploring whether the Windows PC version of *Transformers: War for Cybertron* can run on Android ARM64 through a compatible Windows-on-Linux runtime.
 
-> **Status: architecture research only. No game boot or playable Android build is available yet.**
+> **Current status: early architecture research and launcher-shell stage. No verified game boot or playable Android build is available yet.**
 
-## New development direction
+## Release targets
+
+| Milestone | Target |
+|---|---|
+| First public beta | **25 December 2026** |
+| Runtime integration and compatibility testing | **January–March 2027** |
+| Stable launcher release | **April 2027**, or later in 2027 if validation requires it |
+
+These are development targets, not guarantees. The Christmas beta is intended to provide a testable launcher and clearly labelled experimental features. It is not a promise that the game will already boot or be playable. The stable release will be delayed if its testing requirements are not met.
+
+See the full [Beta and Stable Release Plan](docs/beta-release-plan.md).
+
+## Development direction
 
 The active branch, `pc-compatibility`, investigates a stack in the general family of:
 
@@ -39,12 +51,13 @@ The Xbox 360 / PowerPC-to-Android implementation has been removed from this acti
 - Do not copy GameHub Lite's proprietary code, resources, or libraries without permission.
 - Preserve upstream licence notices and source-offer obligations for any redistributed open-source component.
 - Do not auto-accept, forge, or sign third-party licence agreements on a user's behalf. The launcher may automate installation only where the licence permits it and must present required user-acceptance terms clearly.
+- Required user agreements must be shown accurately and accepted explicitly by the user. Acceptance is stored locally and tied to the applicable agreement version.
 - NVIDIA PhysX is not assumed to be required. We will first identify whether the PC game actually depends on PhysX and which version/API it uses.
 - This project is independent and is not affiliated with Hasbro, Activision, NVIDIA, Microsoft, or the Transformers franchise owners.
 
 ## Performance goals
 
-The initial target is a stable diagnostic launch on the user's Snapdragon 6 Gen 1 Android device. A later performance target of approximately 18–22 FPS is aspirational, not a promise. Optimisation will be measurement-led: Vulkan/driver selection, CPU translation overhead, shader cache, resolution scaling, frame pacing, thermal limits, and memory use.
+The initial target is a stable diagnostic launch on the target Snapdragon 6 Gen 1 Android device. A later performance target of approximately 18–22 FPS is aspirational, not a promise. Optimisation will be measurement-led: Vulkan/driver selection, CPU translation overhead, shader cache, resolution scaling, frame pacing, thermal limits, and memory use.
 
 ## Development milestones
 
@@ -54,15 +67,17 @@ The initial target is a stable diagnostic launch on the user's Snapdragon 6 Gen 
 4. [ ] Confirm the PC game's exact architecture and graphics/API requirements from public metadata and user-side testing.
 5. [ ] Select legal upstream Wine and ARM64 x86-translation components; document exact versions and licences.
 6. [ ] Validate a minimal Windows test application on Android before attempting the game.
-7. [ ] Add a game-file import flow that keeps all game data local.
-8. [ ] Test launch, rendering, audio, input, stability, and performance on real devices.
-9. [ ] Produce an APK only when the app contains a working, verified milestone.
+7. [ ] Implement first-launch licence review and local acceptance records for agreements that require them.
+8. [ ] Add a game-file import flow that keeps all game data local.
+9. [ ] Test launch, rendering, audio, input, stability, and performance on real devices.
+10. [ ] Produce APKs only with clearly documented, verified functionality.
 
 ## Repository
 
 - `android/` — Android launcher shell and diagnostic UI.
 - `docs/pc-compatibility-roadmap.md` — architecture and implementation sequence.
 - `docs/gamehub-lite-apk-audit.md` — static inspection findings for the uploaded APK.
+- `docs/beta-release-plan.md` — beta and stable release targets and release gates.
 - `docs/` — research notes and licensing records.
 
 **Explore. Experiment. Recompile.**
