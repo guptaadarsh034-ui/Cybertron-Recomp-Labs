@@ -71,3 +71,7 @@ The 18–22 FPS goal is an experimental target, not a guarantee.
 ## Runtime foundation audit
 
 The first Winlator source/runtime feasibility audit is documented in [Winlator Runtime Feasibility Audit](winlator-runtime-feasibility-audit.md). It records the inspected upstream source pin, actual runtime payload sizes, licensing gates, and the unresolved 32-bit x86 guest execution requirement. Do not start copying or packaging runtime binaries until the per-component licence and redistribution audit is complete.
+
+## Source-level integration map
+
+The follow-up source audit is documented in [Runtime Integration Map](runtime-integration-map.md). It traces the upstream root filesystem installer, Wine extraction and prefix generation, architecture-specific Wine DLL directories, graphics assets, and audio components. It also defines explicit PE32, Direct3D 9, and audio proof gates. These findings are architectural evidence only; none of those runtime components has yet been integrated into Cybertron Recomp.
