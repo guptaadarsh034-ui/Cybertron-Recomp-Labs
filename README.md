@@ -1,89 +1,68 @@
 # Cybertron Recomp Labs
 
-Research project exploring the feasibility of running **Transformers: War for Cybertron (Xbox 360)** on native Android ARM64 through static recompilation.
+**Cybertron Recomp** is an independent research project exploring whether the Windows PC version of *Transformers: War for Cybertron* can run on Android ARM64 through a compatible Windows-on-Linux runtime.
 
-> **Status: Early research / proof-of-concept planning.** This repository does not contain a working port, and a successful port is not guaranteed.
+> **Status: architecture research only. No game boot or playable Android build is available yet.**
 
-## Goals
+## New development direction
 
-- Document the Xbox 360 executable format and PowerPC code-analysis workflow.
-- Investigate whether static recompilation to ARM64 is technically feasible.
-- Build small, independently testable research tools and experiments.
-- Track compatibility gaps, blockers, and findings transparently.
-- Keep the workflow accessible to contributors using browser-based development environments where possible.
+The active branch, `pc-compatibility`, investigates a stack in the general family of:
 
-## Technical challenges
-
-A complete port would likely need to address:
-
-- Xbox 360 XEX/PE executable analysis and PowerPC instruction translation.
-- Operating-system and game-runtime APIs.
-- Memory layout, threads, synchronization, and timing.
-- Xbox 360 Xenos graphics, shader translation, and rendering.
-- Audio, input, file access, and Android integration.
-- Testing and performance on real ARM64 devices.
-
-Static recompilation alone does not automatically solve these platform-specific dependencies.
-
-## Planned milestones
-
-- [ ] **M0 — Project setup:** document scope, constraints, and research questions.
-- [ ] **M1 — Executable identification:** record the file type and basic metadata of a legally obtained local copy; do not commit the game executable.
-- [ ] **M2 — Format research:** document public references for XEX/PE structure and PowerPC basics.
-- [ ] **M3 — Minimal experiments:** create small tests using original or synthetic input data.
-- [ ] **M4 — Recompilation feasibility:** evaluate a limited instruction subset and document unsupported instructions.
-- [ ] **M5 — Runtime feasibility:** investigate system APIs and graphics dependencies before attempting game execution.
-
-Milestones will be marked complete only when results and reproducible evidence are documented.
-
-## Repository structure
-
-The project will grow incrementally. Suggested areas:
-
-- `docs/` — research notes, architecture, and decision records.
-- `tools/` — small analysis utilities that do not redistribute game content.
-- `experiments/` — isolated tests using synthetic or original test data.
-- `tests/` — automated checks for project-owned code.
-
-## Legal and safety boundaries
-
-- Do not commit or publish game executables, copyrighted assets, console firmware, encryption keys, or proprietary game data.
-- Use legally obtained copies and work only with files you are authorized to inspect.
-- Prefer public documentation and original test fixtures.
-- This is an independent research project and is not affiliated with or endorsed by Hasbro, Activision, or the Transformers franchise owners.
-
-## First runnable tool: PowerPC word inspector
-
-A tiny educational inspector now lives at `tools/ppc_inspect.py`. It decodes a deliberately limited subset of 32-bit PowerPC instructions from **synthetic hexadecimal words**. It is not a full disassembler, XEX parser, or recompiler.
-
-Example (works in Python 3, no extra packages required):
-
-```sh
-python tools/ppc_inspect.py 38600001 60000000 48000008 --address 0x100
+```text
+User-provided Windows PC game installation
+              |
+      Windows compatibility layer
+       (Wine / compatible runtime)
+              |
+   x86 execution translation for ARM64
+              |
+ Direct3D translation / Vulkan graphics
+              |
+        Android ARM64
 ```
 
-Run its unit tests from the repository root:
+This is an architecture sketch, not a verified working configuration for this game. The exact 32-bit x86 execution path, Wine build, graphics translation layer, Vulkan driver, audio, input, and game-specific behavior must be tested independently.
 
-```sh
-python -m unittest discover -s tests -v
-```
+## GameHub Lite APK inspection
 
-The inspector currently recognizes a small subset including `addi`, `addis`, `ori`, `oris`, `lwz`, `stw`, `b`, `bc`, `bclr`, and `nop`. Unknown words are preserved as `.long` output rather than guessed. This is a learning/test harness only; it does not read game files or produce executable native code.
+The supplied GameHub Lite APK was inspected statically, not installed or executed. It contains a Wine-related Android interface and native bridge libraries including `libwinemu.so` and `libxserver.so`. The APK did not contain identifiable bundled Wine, Box64, DXVK, or Turnip runtime packages. GameHub's proprietary application code and libraries are not copied into this repository.
 
-## Android ARM64 prototype
+We will use GameHub as an architectural reference only. Runtime components must come from their own legitimate upstream sources, with licence and redistribution conditions reviewed before bundling.
 
-The Android app is under [android/](android/). Version **0.3.0** includes a synthetic PowerPC interpreter self-test and a local executable preflight screen. The preflight reads only a selected file's name, reported size, and first four bytes, identifying an `XEX2` signature when present. It does not upload, parse, decrypt, recompile, or execute the file.
+## Prior Xbox 360 research
 
-This app is not a static recompiler, Xbox 360 emulator, XEX loader, or playable game build. A recognized XEX2 signature does not mean the game can boot. See [Android ARM64 Milestone 3](docs/android-arm64-milestone-3.md) for scope and limitations. GitHub Actions packages a versioned ARM64 APK and ZIP; successful CI means compilation and packaging only, not phone runtime validation.
+The Xbox 360 / PowerPC-to-Android implementation has been removed from this active branch to avoid mixing incompatible approaches. Its history remains available on the previous `integration/rexglue-android` branch. No history was rewritten.
 
-## Upstream toolchain research
+## Legal and licensing policy
 
-See [upstream-tools.md](docs/upstream-tools.md) for the first comparison of Xbox 360 recompilation projects. A second important code-generation reference is [hedge-dev/XenonRecomp](https://github.com/hedge-dev/XenonRecomp), which converts Xbox 360 executable code to C++ but does not provide the complete runtime a game needs. Its ARM64-related implementation is worth examining, but must not be confused with a ready-to-run Android game port.
+- Users must provide their own legally obtained PC game files. No game executable, assets, or proprietary game data belongs in this repository or CI.
+- Do not copy GameHub Lite's proprietary code, resources, or libraries without permission.
+- Preserve upstream licence notices and source-offer obligations for any redistributed open-source component.
+- Do not auto-accept, forge, or sign third-party licence agreements on a user's behalf. The launcher may automate installation only where the licence permits it and must present required user-acceptance terms clearly.
+- NVIDIA PhysX is not assumed to be required. We will first identify whether the PC game actually depends on PhysX and which version/API it uses.
+- This project is independent and is not affiliated with Hasbro, Activision, NVIDIA, Microsoft, or the Transformers franchise owners.
 
-## Current next step
+## Performance goals
 
-Start with a written executable-identification report: file extension, file size, and locally observed file signature. Keep the actual game file private. No claims of successful recompilation or Android compatibility should be made until demonstrated by a reproducible test.
+The initial target is a stable diagnostic launch on the user's Snapdragon 6 Gen 1 Android device. A later performance target of approximately 18–22 FPS is aspirational, not a promise. Optimisation will be measurement-led: Vulkan/driver selection, CPU translation overhead, shader cache, resolution scaling, frame pacing, thermal limits, and memory use.
 
-## Contributions
+## Development milestones
 
-Please open an issue describing the research question, evidence, and proposed next step. Keep reports factual and avoid uploading copyrighted game data.
+1. [x] Create a separate PC-compatibility branch and preserve the prior Xbox research branch.
+2. [x] Remove the Xbox/PowerPC implementation from this branch.
+3. [x] Inspect the supplied GameHub Lite APK at a static file level.
+4. [ ] Confirm the PC game's exact architecture and graphics/API requirements from public metadata and user-side testing.
+5. [ ] Select legal upstream Wine and ARM64 x86-translation components; document exact versions and licences.
+6. [ ] Validate a minimal Windows test application on Android before attempting the game.
+7. [ ] Add a game-file import flow that keeps all game data local.
+8. [ ] Test launch, rendering, audio, input, stability, and performance on real devices.
+9. [ ] Produce an APK only when the app contains a working, verified milestone.
+
+## Repository
+
+- `android/` — Android launcher shell and diagnostic UI.
+- `docs/pc-compatibility-roadmap.md` — architecture and implementation sequence.
+- `docs/gamehub-lite-apk-audit.md` — static inspection findings for the uploaded APK.
+- `docs/` — research notes and licensing records.
+
+**Explore. Experiment. Recompile.**
