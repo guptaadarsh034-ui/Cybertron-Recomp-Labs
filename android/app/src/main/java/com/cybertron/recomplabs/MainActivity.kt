@@ -19,6 +19,7 @@ import java.nio.ByteOrder
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var statusText: TextView
+    private lateinit var findingsCard: LinearLayout
     private val prefs by lazy { getSharedPreferences("cybertron_recomp", MODE_PRIVATE) }
     private val pickFolderRequest = 4102
 
@@ -37,7 +38,7 @@ class MainActivity : Activity() {
         fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
         fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
             TextView(this).apply {
-                text = value
+                this.text = value
                 textSize = size
                 setTextColor(color)
                 if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -63,7 +64,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.9.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.10.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -83,9 +84,9 @@ class MainActivity : Activity() {
         addGap(importCard, pickButton, 10)
         addGap(content, importCard, 16)
 
-        val findings = card()
-        addGap(findings, label("EXECUTABLE INSPECTION", 12f, cyan, true), 8)
-        addGap(findings, label("No game folder selected yet.", 13f, muted), 0)
+        findingsCard = card()
+        addGap(findingsCard, label("EXECUTABLE INSPECTION", 12f, cyan, true), 8)
+        addGap(findingsCard, label("No game folder selected yet.", 13f, muted), 0)
         addGap(content, findings, 16)
 
         val performance = card()
@@ -192,7 +193,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderFindings(folderName: String, results: List<String>) {
-        val findingsCard = content.getChildAt(5) as? LinearLayout ?: return
+        findingsCard.removeAllViews()
         findingsCard.removeViews(1, (findingsCard.childCount - 1).coerceAtLeast(0))
         findingsCard.addView(TextView(this).apply {
             text = "Folder: $folderName"
