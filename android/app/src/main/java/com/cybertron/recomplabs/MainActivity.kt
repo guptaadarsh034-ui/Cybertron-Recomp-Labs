@@ -146,7 +146,7 @@ class MainActivity : Activity() {
         walk(root, 0)
         val results = found.map { file ->
             val name = file.name ?: "unnamed.exe"
-            "$name — \${inspectPe(file.uri)}"
+            "$name — ${inspectPe(file.uri)}"
         }
         renderFindings(root.name ?: "Selected folder", results)
     }
@@ -182,12 +182,12 @@ class MainActivity : Activity() {
                         machine == 0x014C && optionalMagic == 0x010B -> "32-bit x86 Windows executable"
                         machine == 0x8664 && optionalMagic == 0x020B -> "64-bit x86-64 Windows executable"
                         machine == 0xAA64 && optionalMagic == 0x020B -> "ARM64 Windows executable"
-                        else -> "PE detected (machine=0x\${machine.toString(16)}, optional=0x\${optionalMagic.toString(16)})"
+                        else -> "PE detected (machine=0x${machine.toString(16)}, optional=0x${optionalMagic.toString(16)})"
                     }
                 }
             }
         } catch (e: Exception) {
-            "inspection failed: \${e.message ?: "unknown error"}"
+            "inspection failed: ${e.message ?: "unknown error"}"
         }
     }
 
@@ -215,11 +215,11 @@ class MainActivity : Activity() {
                 })
             }
             if (results.size > 40) findingsCard.addView(TextView(this).apply {
-                text = "Showing first 40 of \${results.size} executables."
+                text = "Showing first 40 of ${results.size} executables."
                 textSize = 12f
                 setTextColor(0xFF9AAABD.toInt())
             })
         }
-        statusText.text = "FOLDER INSPECTED: \${results.size} Windows executable candidate(s) found. This is file analysis only; the game cannot launch until the compatibility runtime is integrated."
+        statusText.text = "FOLDER INSPECTED: ${results.size} Windows executable candidate(s) found. This is file analysis only; the game cannot launch until the compatibility runtime is integrated."
     }
 }
