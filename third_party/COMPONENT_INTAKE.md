@@ -1,6 +1,6 @@
 # Third-party Runtime Component Intake
 
-Status date: 2026-12-04 (v0.11.0 graphics diagnostic update)
+Status date: 2026-12-04 (v0.12.0 native Vulkan diagnostic)
 Branch: `pc-compatibility`
 
 This file is the intake gate for runtime code and binary payloads. It is deliberately not a download script: no component may be fetched, bundled, or installed until its exact version, source, integrity metadata, licence, notices, and redistribution terms are verified.
@@ -54,4 +54,4 @@ Do not add arbitrary third-party binaries to Git, Android assets, or CI. Do not 
 
 ## Current status
 
-No GameHub Lite binary has been copied. v0.11.0 adds Android-advertised graphics capability reporting and a system-driver-first policy, but no native Vulkan probe or replacement driver. No Wine, CPU translator, DXVK, Turnip, or audio runtime has yet been integrated. The current Android app remains the local game-folder picker and PE-header inspector. This intake file prevents unverified components from being mistaken for integrated functionality.
+No GameHub Lite binary has been copied. v0.12.0 adds a native Vulkan loader and physical-device diagnostic and keeps the system driver as default. No replacement driver, Wine, CPU translator, DXVK, or audio runtime is integrated. No Wine, CPU translator, DXVK, Turnip, or audio runtime has yet been integrated. The current Android app remains the local game-folder picker and PE-header inspector. This intake file prevents unverified components from being mistaken for integrated functionality.
