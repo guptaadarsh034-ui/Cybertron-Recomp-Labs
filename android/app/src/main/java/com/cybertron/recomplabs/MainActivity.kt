@@ -69,7 +69,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.12.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.13.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         addGap(content, performance, 16)
 
         val graphics = card()
-        addGap(graphics, label("SYSTEM GRAPHICS DRIVER CHECK", 12f, cyan, true), 8)
+        addGap(graphics, label("SYSTEM GRAPHICS DRIVER + RENDER TEST", 12f, cyan, true), 8)
         addGap(graphics, label(graphicsDriverReport(), 13f, text), 0)
         addGap(content, graphics, 16)
 
