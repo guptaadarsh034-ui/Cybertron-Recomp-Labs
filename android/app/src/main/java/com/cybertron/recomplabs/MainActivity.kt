@@ -64,7 +64,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.10.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.11.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -94,6 +94,11 @@ class MainActivity : Activity() {
         addGap(performance, label("OPPO F29 5G • Snapdragon 6 Gen 1 • 8 GB RAM. Actual game performance and the 18–22 FPS goal remain unverified.", 13f, text), 0)
         addGap(content, performance, 16)
 
+        val graphics = card()
+        addGap(graphics, label("SYSTEM GRAPHICS DRIVER CHECK", 12f, cyan, true), 8)
+        addGap(graphics, label(graphicsDriverReport(), 13f, text), 0)
+        addGap(content, graphics, 16)
+
         val legal = card()
         addGap(legal, label("INDEPENDENT COMPONENTS", 12f, cyan, true), 8)
         addGap(legal, label("No original game files or proprietary GameHub files are included. Runtime components must be independently sourced and redistributed under their licences.", 13f, text), 0)
@@ -110,6 +115,20 @@ class MainActivity : Activity() {
         prefs.getString("game_tree_uri", null)?.let { saved ->
             runCatching { inspectFolder(Uri.parse(saved)) }
                 .onFailure { statusText.text = "Saved folder access expired. Please select the game folder again." }
+        }
+    }
+
+    /** Reports Android-advertised capabilities only; this does not identify or validate the active GPU driver. */
+    private fun graphicsDriverReport(): String {
+        val features = packageManager.systemAvailableFeatures.filter { it.name != null }.associate { it.name!! to it.version }
+        val vulkanVersion = features["android.hardware.vulkan.version"]
+        val vulkanLevel = features["android.hardware.vulkan.level"]
+        return buildString {
+            append("Android API: ").append(android.os.Build.VERSION.SDK_INT).append('\n')
+            append("Supported ABIs: ").append(android.os.Build.SUPPORTED_ABIS.joinToString()).append('\n')
+            append("Vulkan feature version: ").append(vulkanVersion ?: "not advertised").append('\n')
+            append("Vulkan hardware level: ").append(vulkanLevel ?: "not advertised").append('\n')
+            append("Driver policy: system Vulkan first. No replacement driver is installed in this build.")
         }
     }
 
