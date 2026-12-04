@@ -14,7 +14,8 @@ permissions:
 
 jobs:
   rexglue-host-toolchain:
-    # ReXGlue v0.10.0 requires CMake >= 3.25, Clang >= 18, and C++23.
+    # This is an x86_64 Linux host build, not the Android ARM64 target build.
+    # ReXGlue's host memory helpers use SSSE3 intrinsics.
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
@@ -38,6 +39,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang-18 \
             -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_CXX_FLAGS=-mssse3 \
             -DREXGLUE_ENABLE_TRACY=OFF \
             -DREXGLUE_BUILD_TESTS=OFF
 
