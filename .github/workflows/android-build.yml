@@ -1,4 +1,4 @@
-name: Android PC compatibility launcher
+name: Android PC compatibility research build
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build Android ARM64 launcher
+      - name: Build Android ARM64 research app
         run: gradle -p android :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
       - name: Verify and package APK
         shell: bash
@@ -41,12 +41,12 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -F "package: name='com.cybertron.recomplabs'" >/dev/null
-          echo "$BADGING" | grep -F "versionName='0.8.0'" >/dev/null
+          echo "$BADGING" | grep -F "versionName='0.9.0'" >/dev/null
           mkdir -p dist
-          cp "$APK" dist/cybertron-recomp-labs-v0.8.0-pc-compatibility-launcher.apk
+          cp "$APK" dist/cybertron-recomp-labs-v0.9.0-local-import-research.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: cybertron-recomp-labs-v0.8.0-pc-compatibility-launcher
+          name: cybertron-recomp-labs-v0.9.0-local-import-research
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
