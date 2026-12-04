@@ -67,3 +67,7 @@ The 18–22 FPS goal is an experimental target, not a guarantee.
 - [ ] Complete upstream runtime and licence audit.
 - [ ] Prove a minimal Windows application works on the target phone.
 - [ ] Test the actual PC game.
+
+## Runtime foundation audit
+
+The first Winlator source/runtime feasibility audit is documented in [Winlator Runtime Feasibility Audit](winlator-runtime-feasibility-audit.md). It records the inspected upstream source pin, actual runtime payload sizes, licensing gates, and the unresolved 32-bit x86 guest execution requirement. Do not start copying or packaging runtime binaries until the per-component licence and redistribution audit is complete.
