@@ -1,0 +1,26 @@
+name: PE inspector tests
+
+on:
+  push:
+    branches: [pc-compatibility]
+    paths:
+      - "tools/**"
+      - "tests/**"
+      - ".github/workflows/pe-inspector-tests.yml"
+  pull_request:
+    branches: [pc-compatibility]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run PE inspector tests
+        run: python -m unittest tests.test_inspect_pe -v
