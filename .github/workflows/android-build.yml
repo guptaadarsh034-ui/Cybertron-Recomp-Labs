@@ -42,13 +42,13 @@ jobs:
           curl --fail --location --retry 3 "$ROOTFS_URL" -o "$ASSETS/rootfs.tzst"
           curl --fail --location --retry 3 "$BOX64_URL" -o "$ASSETS/box64-0.4.4.tzst"
           curl --fail --location --retry 3 "$WINE_URL" -o "$ASSETS/wine-11.23-amd64-wow64.tar.xz"
-          curl --fail --location --retry 3 "$DXVK_URL" -o "$ASSETS/dxvk-3.2.tar.gz"
+          curl --fail --location --retry 3 "$DXVK_URL" -o "$ASSETS/dxvk-3.2.archive"
           curl --fail --location --retry 3 "$PATCHES_URL" -o "$ASSETS/rootfs_patches.tzst"
           curl --fail --location --retry 3 "$BOX64RC_URL" -o "$ASSETS/default.box64rc"
           test "$(stat -c%s "$ASSETS/rootfs.tzst")" = "65254618"
           test "$(stat -c%s "$ASSETS/box64-0.4.4.tzst")" = "4540371"
           test "$(stat -c%s "$ASSETS/wine-11.23-amd64-wow64.tar.xz")" = "98499932"
-          test "$(stat -c%s "$ASSETS/dxvk-3.2.tar.gz")" = "18662088"
+          test "$(stat -c%s "$ASSETS/dxvk-3.2.archive")" = "18662088"
           test "$(stat -c%s "$ASSETS/rootfs_patches.tzst")" = "4174031"
           test "$(stat -c%s "$ASSETS/default.box64rc")" = "2893"
           test "$(git hash-object "$ASSETS/rootfs.tzst")" = "3276da2f280707ccfded5dd76181e7bf7a53ec6e"
@@ -56,7 +56,7 @@ jobs:
           test "$(git hash-object "$ASSETS/rootfs_patches.tzst")" = "5d2ce398eb79f425da09a31e5cd47550df9b8884"
           test "$(git hash-object "$ASSETS/default.box64rc")" = "c4e0f60ed7787f060d36697f0522c02a6c978b28"
           echo "9f5cda8a0f5f8ca0e08337fd133952ae49f0eddf9f63a6879ccec47cdfcc294d  $ASSETS/wine-11.23-amd64-wow64.tar.xz" | sha256sum --check -
-          echo "17449ed21602377971289eb2984750699825ac1bac3bbfa2426b2bba0f355692  $ASSETS/dxvk-3.2.tar.gz" | sha256sum --check -
+          echo "17449ed21602377971289eb2984750699825ac1bac3bbfa2426b2bba0f355692  $ASSETS/dxvk-3.2.archive" | sha256sum --check -
           echo "Bundled archive bytes:"
           du -h "$ASSETS"/*
 
@@ -99,7 +99,7 @@ jobs:
             "assets/runtime/rootfs.tzst" \
             "assets/runtime/box64-0.4.4.tzst" \
             "assets/runtime/wine-11.23-amd64-wow64.tar.xz" \
-            "assets/runtime/dxvk-3.2.tar.gz" \
+            "assets/runtime/dxvk-3.2.archive" \
             "assets/runtime/rootfs_patches.tzst" \
             "assets/runtime/default.box64rc"; do
             grep -Fxq "$ENTRY" apk-entries.txt || { echo "APK missing required entry: $ENTRY"; exit 1; }
