@@ -1,6 +1,8 @@
 package com.cybertron.recomplabs
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.text.InputType
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -8,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import java.io.File
 import java.security.MessageDigest
 import android.widget.LinearLayout
@@ -26,6 +29,8 @@ class MainActivity : Activity() {
     private val pickFolderRequest = 4102
     private val pickPhysxRequest = 4103
     private val pickWfcSetupRequest = 4104
+    private val pickRootFsRequest = 4105
+    private lateinit var rootFsInfoText: TextView
     private lateinit var physxInfoText: TextView
     private lateinit var wfcSetupInfoText: TextView
     private external fun nativeVulkanReport(): String
@@ -75,7 +80,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.17.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.18.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -148,6 +153,21 @@ class MainActivity : Activity() {
         ), 0)
         addGap(content, runtime, 16)
 
+        val rootFsCard = card()
+        addGap(rootFsCard, label("LINUX ROOT FILESYSTEM (.TAR.ZST)", 12f, cyan, true), 8)
+        addGap(rootFsCard, label(
+            "Install a compatible ARM64 Linux root filesystem into private app storage. The archive must be obtained from a trusted source and its SHA-256 must be verified. This adds rootfs extraction support only; it does not install Wine or make Windows programs executable yet.",
+            13f, text
+        ), 10)
+        val pickRootFs = Button(this).apply {
+            this.text = "IMPORT VERIFIED ROOTFS"
+            setOnClickListener { openRootFsPicker() }
+        }
+        addGap(rootFsCard, pickRootFs, 8)
+        rootFsInfoText = label(savedRootFsSummary(), 12f, muted)
+        addGap(rootFsCard, rootFsInfoText, 0)
+        addGap(content, rootFsCard, 16)
+
         addGap(content, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
 
         val scroll = ScrollView(this).apply {
@@ -176,6 +196,82 @@ class MainActivity : Activity() {
             append("Policy: system driver first; no system files are modified and no fallback driver is installed.")
         }
     }
+    private fun openRootFsPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, pickRootFsRequest)
+    }
+
+    private fun savedRootFsSummary(): String {
+        val marker = File(filesDir, "runtime/rootfs/usr")
+        return if (marker.isDirectory) {
+            "Status: Root filesystem extracted to private runtime storage. Wine/Box64 execution is not enabled yet."
+        } else "No Linux root filesystem installed."
+    }
+
+    private fun requestRootFsDigest(uri: Uri) {
+        val digestInput = EditText(this).apply {
+            hint = "64-character SHA-256"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Verify Linux root filesystem")
+            .setMessage("Enter the SHA-256 published by the trusted package source. The archive will be rejected if it does not match.")
+            .setView(digestInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Verify and install") { _, _ ->
+                val expected = digestInput.text.toString().trim()
+                if (!expected.matches(Regex("[0-9a-fA-F]{64}"))) {
+                    rootFsInfoText.text = "Install rejected: enter a valid 64-character SHA-256 digest."
+                } else {
+                    installRootFsArchive(uri, expected)
+                }
+            }
+            .show()
+    }
+
+    private fun installRootFsArchive(uri: Uri, expectedSha256: String) {
+        rootFsInfoText.text = "Copying and verifying root filesystem archive…"
+        Thread {
+            val staged = File(cacheDir, "rootfs-import.tar.zst")
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    staged.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 4L * 1024L * 1024L * 1024L) {
+                                "Compressed root filesystem archive exceeds 4 GiB safety limit."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                } ?: throw IllegalStateException("Android could not open the selected archive.")
+                val result = RuntimeRootFsInstaller.install(this, staged, expectedSha256)
+                runOnUiThread {
+                    rootFsInfoText.text = "Installed: " + result.directory.name +
+                        "\nSHA-256: " + result.sha256 +
+                        "\nExpanded: " + result.bytesWritten + " bytes\n" + savedRootFsSummary()
+                    statusText.text = "LINUX ROOT FILESYSTEM INSTALLED AND HASH-VERIFIED. Wine and Box64 are still separate missing components."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = "Root filesystem install failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                }
+            } finally {
+                staged.delete()
+            }
+        }.start()
+    }
+
     private fun openPhysxPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -334,6 +430,10 @@ class MainActivity : Activity() {
         }
         if (requestCode == pickWfcSetupRequest) {
             importWfcSetup(uri)
+            return
+        }
+        if (requestCode == pickRootFsRequest) {
+            requestRootFsDigest(uri)
             return
         }
         if (requestCode != pickFolderRequest) return
