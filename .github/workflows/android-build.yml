@@ -38,8 +38,8 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           unzip -j /tmp/proot-aarch64.zip proot loader loader-m32 -d /tmp/proot-runtime
           install -m 0755 /tmp/proot-runtime/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
-          install -m 0644 /tmp/proot-runtime/loader android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so
-          install -m 0644 /tmp/proot-runtime/loader-m32 android/app/src/main/jniLibs/arm64-v8a/libproot_loader32.so
+          install -m 0755 /tmp/proot-runtime/loader android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so
+          install -m 0755 /tmp/proot-runtime/loader-m32 android/app/src/main/jniLibs/arm64-v8a/libproot_loader32.so
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E "Class:.*ELF64|Machine:.*AArch64"
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so | grep -E "Class:.*ELF64|Machine:.*AArch64"
       - uses: gradle/actions/setup-gradle@v4
