@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var rootFsInfoText: TextView
     private lateinit var physxInfoText: TextView
     private lateinit var wfcSetupInfoText: TextView
+    private var runtimeInstallInProgress = false
     private external fun nativeVulkanReport(): String
 
     companion object {
@@ -186,6 +187,11 @@ class MainActivity : Activity() {
             setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.DXVK) }
         }
         addGap(rootFsCard, dxvkDownloadButton, 8)
+        val installAllRuntimeButton = Button(this).apply {
+            this.text = "INSTALL ALL BUNDLED RUNTIME COMPONENTS"
+            setOnClickListener { installCompleteBundledRuntime() }
+        }
+        addGap(rootFsCard, installAllRuntimeButton, 8)
         val wineCheckButton = Button(this).apply {
             this.text = "RUN WINE VERSION SELF-CHECK"
             setOnClickListener { runWineVersionCheck() }
@@ -316,6 +322,63 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun installCompleteBundledRuntime() {
+        if (runtimeInstallInProgress) return
+        runtimeInstallInProgress = true
+        rootFsInfoText.text = "Installing the complete bundled runtime in dependency order…"
+        statusText.text = "INSTALLING BUNDLED LINUX + BOX64 + WINE + DXVK COMPONENTS."
+        Thread {
+            try {
+                val rootArchive = RuntimeBundledPackages.rootfs(this)
+                try {
+                    RuntimeRootFsInstaller.install(this, rootArchive.file, rootArchive.sha256)
+                } finally { rootArchive.file.delete() }
+                val patchArchive = RuntimeBundledPackages.rootfsPatches(this)
+                try {
+                    RuntimeOverlayInstaller.install(this, patchArchive.file, patchArchive.sha256, null)
+                } finally { patchArchive.file.delete() }
+                runOnUiThread { rootFsInfoText.text = "Linux rootfs and upstream patches installed. Installing Box64…" }
+
+                val boxArchive = RuntimeBundledPackages.box64(this)
+                try {
+                    RuntimeOverlayInstaller.install(this, boxArchive.file, boxArchive.sha256, "usr/local/bin/box64")
+                } finally { boxArchive.file.delete() }
+                RuntimeBundledPackages.installBox64Config(this)
+                runOnUiThread { rootFsInfoText.text = "Box64 and its default configuration installed. Installing Wine WOW64…" }
+
+                val wineArchive = RuntimeBundledPackages.wine(this)
+                try {
+                    RuntimeArchiveInstaller.install(
+                        wineArchive.file, File(filesDir, "runtime/rootfs/opt/wine"),
+                        RuntimeArchiveInstaller.Compression.XZ, "bin/wine",
+                        stripTopDirectory = true, maxExpandedBytes = 4L * 1024L * 1024L * 1024L
+                    )
+                } finally { wineArchive.file.delete() }
+                runOnUiThread { rootFsInfoText.text = "Wine WOW64 installed. Installing DXVK…" }
+
+                val dxvkArchive = RuntimeBundledPackages.dxvk(this)
+                try {
+                    RuntimeArchiveInstaller.install(
+                        dxvkArchive.file, File(filesDir, "runtime/graphics/dxvk"),
+                        RuntimeArchiveInstaller.Compression.GZIP, "x64/d3d9.dll",
+                        stripTopDirectory = true
+                    )
+                } finally { dxvkArchive.file.delete() }
+
+                runOnUiThread {
+                    rootFsInfoText.text = "All bundled runtime archives were verified and extracted. Run the Wine self-check next."
+                    statusText.text = "CORE RUNTIME PACKAGES INSTALLED. PRoot/Wine execution and graphics activation still require device verification."
+                    runtimeInstallInProgress = false
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = "Bundled runtime installation stopped: " + (error.message ?: error.javaClass.simpleName)
+                    statusText.text = "RUNTIME INSTALLATION INCOMPLETE. Fix the reported error before running Wine."
+                    runtimeInstallInProgress = false
+                }
+            }
+        }.start()
+    }
     private fun downloadExternalRuntime(spec: RuntimeExternalPackages.Spec) {
         rootFsInfoText.text = "Downloading " + spec.id + "…"
         Thread {
