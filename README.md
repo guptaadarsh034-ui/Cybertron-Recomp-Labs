@@ -72,6 +72,11 @@ The initial target is a stable diagnostic launch on the target Snapdragon 6 Gen 
 9. [ ] Test launch, rendering, audio, input, stability, and performance on real devices.
 10. [ ] Produce APKs only with clearly documented, verified functionality.
 
+## Community and updates
+
+- **Discord community:** [Join the Cybertron Recomp Labs Discord](https://discord.gg/9248eUbjg) for development discussions, testing coordination, and project updates.
+- **YouTube channel:** [Cybertron Recomp Labs Official](https://youtube.com/@cybertronrecomplabsofficial?si=oGvraAb0YDyw0dyw) for development videos and progress updates.
+
 ## Repository
 
 - `android/` — Android launcher shell and diagnostic UI.
