@@ -32,7 +32,7 @@ jobs:
           gradle-version: "8.9"
       - name: Build Android ARM64 research app
         run: gradle -p android :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
-      - name: Verify APK identity, version and Vulkan off-screen render test
+      - name: Verify APK identity, version and PhysX EULA review screen
         shell: bash
         run: |
           set -euo pipefail
@@ -41,13 +41,13 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -F "package: name='com.cybertron.recomplabs'" >/dev/null
-          echo "$BADGING" | grep -F "versionName='0.13.0'" >/dev/null
+          echo "$BADGING" | grep -F "versionName='0.14.0'" >/dev/null
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libvulkan_probe.so" >/dev/null
           mkdir -p dist
-          cp "$APK" dist/cybertron-recomp-labs-v0.13.0-arm64-vulkan-render-test.apk
+          cp "$APK" dist/cybertron-recomp-labs-v0.14.0-arm64-vulkan-render-test.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: cybertron-recomp-labs-v0.13.0-arm64-vulkan-render-test
+          name: cybertron-recomp-labs-v0.14.0-arm64-vulkan-render-test
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
