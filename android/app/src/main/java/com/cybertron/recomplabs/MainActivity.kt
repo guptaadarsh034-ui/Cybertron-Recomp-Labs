@@ -227,6 +227,7 @@ class MainActivity : Activity() {
             try {
                 val packageFile = RuntimeBundledPackages.rootfs(this)
                 val installed = RuntimeRootFsInstaller.install(this, packageFile.file, packageFile.sha256)
+                packageFile.file.delete()
                 runOnUiThread {
                     rootFsInfoText.text = "Linux rootfs installed. " + installed.bytesWritten +
                         " expanded bytes; SHA-256 " + installed.sha256
@@ -249,6 +250,7 @@ class MainActivity : Activity() {
                 val installed = RuntimeOverlayInstaller.install(
                     this, packageFile.file, packageFile.sha256, "usr/local/bin/box64"
                 )
+                packageFile.file.delete()
                 runOnUiThread {
                     rootFsInfoText.text = "Box64 overlay installed and verified. " +
                         installed.bytesWritten + " expanded bytes; SHA-256 " + installed.sha256
@@ -291,6 +293,7 @@ class MainActivity : Activity() {
                     )
                     else -> throw IllegalArgumentException("Unknown external runtime package.")
                 }
+                downloaded.file.delete()
                 runOnUiThread {
                     rootFsInfoText.text = spec.filename + " verified and extracted. " +
                         result.bytesWritten + " bytes expanded to " + result.directory.absolutePath
