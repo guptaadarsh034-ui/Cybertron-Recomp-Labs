@@ -16,6 +16,7 @@ import java.security.MessageDigest
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import java.io.FileInputStream
 import java.nio.ByteBuffer
@@ -228,28 +229,49 @@ class MainActivity : Activity() {
         }
     }
     private fun downloadAndInstallRootFs() {
-        rootFsInfoText.text = "Copying and verifying the Linux rootfs embedded in this APK…"
+        if (runtimeInstallInProgress) {
+            rootFsInfoText.text = "A runtime installation is already running."
+            return
+        }
+        runtimeInstallInProgress = true
+        rootFsInfoText.text = "Preparing the embedded Linux rootfs…"
+        statusText.text = "ROOTFS INSTALLATION STARTED. Keep the app open."
         Thread {
+            var packageFile: RuntimeBundledPackages.Archive? = null
+            var patchFile: RuntimeBundledPackages.Archive? = null
             try {
-                val packageFile = RuntimeBundledPackages.rootfs(this)
-                val installed = RuntimeRootFsInstaller.install(this, packageFile.file, packageFile.sha256)
+                packageFile = RuntimeBundledPackages.rootfs(this)
+                val installed = RuntimeRootFsInstaller.install(
+                    this, packageFile.file, packageFile.sha256
+                ) { message ->
+                    runOnUiThread { rootFsInfoText.text = message }
+                }
                 packageFile.file.delete()
-                val patches = RuntimeBundledPackages.rootfsPatches(this)
-                try {
-                    RuntimeOverlayInstaller.install(this, patches.file, patches.sha256, null)
-                } finally {
-                    patches.file.delete()
-                }
+                packageFile = null
+
+                runOnUiThread { rootFsInfoText.text = "Rootfs extracted. Applying upstream compatibility patches…" }
+                patchFile = RuntimeBundledPackages.rootfsPatches(this)
+                RuntimeOverlayInstaller.install(this, patchFile.file, patchFile.sha256, null)
+                patchFile.file.delete()
+                patchFile = null
+
                 runOnUiThread {
-                    rootFsInfoText.text = "Linux rootfs installed. " + installed.bytesWritten +
-                        " expanded bytes; SHA-256 " + installed.sha256
-                    statusText.text = "LINUX ROOTFS VERIFIED AND INSTALLED. Next install Box64."
+                    rootFsInfoText.text = "Linux rootfs installed and patched. " +
+                        installed.bytesWritten + " expanded bytes; SHA-256 " + installed.sha256
+                    statusText.text = "LINUX ROOTFS INSTALLED. Next install Box64."
+                    runtimeInstallInProgress = false
                 }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
+                Log.e("CybertronRuntime", "Rootfs installation failed", error)
                 runOnUiThread {
-                    rootFsInfoText.text = "Bundled rootfs install failed: " +
-                        (error.message ?: error.javaClass.simpleName)
+                    val detail = error.message ?: error.javaClass.simpleName
+                    rootFsInfoText.text = "Rootfs installation failed (${error.javaClass.simpleName}): $detail"
+                    statusText.text = "ROOTFS INSTALLATION FAILED. Previous installed rootfs was preserved when possible."
+                    runtimeInstallInProgress = false
                 }
+            } finally {
+                packageFile?.file?.delete()
+                patchFile?.file?.delete()
             }
         }.start()
     }
