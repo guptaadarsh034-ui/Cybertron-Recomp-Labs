@@ -128,8 +128,8 @@ class MainActivity : Activity() {
         val runtime = card()
         addGap(runtime, label("WINDOWS RUNTIME INVENTORY", 12f, cyan, true), 10)
         addGap(runtime, label(
-            RuntimeInventory.inspect(this).joinToString("\\n\\n") { item ->
-                "${item.title} — ${item.state}\\n${item.detail}"
+            RuntimeInventory.inspect(this).joinToString("\n\n") { item ->
+                "${item.title} — ${item.state}\n${item.detail}"
             }, 12f, text
         ), 0)
         addGap(content, runtime, 16)
