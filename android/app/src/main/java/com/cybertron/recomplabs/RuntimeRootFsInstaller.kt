@@ -18,7 +18,8 @@ internal object RuntimeRootFsInstaller {
         context: Context,
         archive: File,
         expectedSha256: String,
-        maxExpandedBytes: Long = 6L * 1024L * 1024L * 1024L
+        maxExpandedBytes: Long = 6L * 1024L * 1024L * 1024L,
+        onProgress: ((String) -> Unit)? = null
     ): Result {
         require(expectedSha256.matches(Regex("[0-9a-fA-F]{64}"))) {
             "A trusted SHA-256 digest is required before installing a root filesystem."
@@ -52,7 +53,9 @@ internal object RuntimeRootFsInstaller {
         if (!staging.mkdirs()) throw IllegalStateException("Cannot create rootfs staging directory.")
 
         var expanded = 0L
+        var entriesProcessed = 0
         try {
+            onProgress?.invoke("Checking rootfs archive integrity…")
             TarArchiveInputStream(ZstdInputStream(FileInputStream(archive).buffered())).use { tar ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
@@ -67,6 +70,10 @@ internal object RuntimeRootFsInstaller {
                     val output = File(staging, name).canonicalFile
                     require(output.path.startsWith(staging.canonicalPath + File.separator) ||
                         output == staging) { "Root filesystem entry escaped staging directory." }
+                    entriesProcessed++
+                    if (entriesProcessed == 1 || entriesProcessed % 100 == 0) {
+                        onProgress?.invoke("Extracting Linux rootfs: $entriesProcessed entries, ${expanded / (1024L * 1024L)} MiB written…")
+                    }
                     val parent = output.parentFile
                     if (parent != null) {
                         require(parent.canonicalPath.startsWith(staging.canonicalPath)) {
@@ -102,6 +109,20 @@ internal object RuntimeRootFsInstaller {
                             } else linkName
                             Os.symlink(storedTarget, output.path)
                         }
+                        entry.isLink -> {
+                            // POSIX tar hard-link names are rooted at the archive root.
+                            val linkName = entry.linkName.replace('\\', '/').removePrefix("./")
+                            require(linkName.isNotBlank() && !linkName.startsWith("/") &&
+                                !linkName.split('/').any { it == ".." || it == "." }) {
+                                "Unsafe hard-link target in root filesystem archive."
+                            }
+                            val target = File(staging, linkName).canonicalFile
+                            require(target.path.startsWith(staging.canonicalPath + File.separator) &&
+                                target.exists() && target.isFile) {
+                                "Root filesystem hard-link target is missing or outside staging."
+                            }
+                            Os.link(target.path, output.path)
+                        }
                         entry.isFile -> {
                             FileOutputStream(output).buffered().use { sink ->
                                 while (true) {
@@ -123,6 +144,7 @@ internal object RuntimeRootFsInstaller {
                     }
                 }
             }
+            onProgress?.invoke("Validating extracted Linux rootfs…")
             require(File(staging, "usr").isDirectory || File(staging, "bin").exists()) {
                 "Archive did not produce a recognizable Linux root filesystem."
             }
@@ -134,6 +156,7 @@ internal object RuntimeRootFsInstaller {
                 throw IllegalStateException("Cannot activate the new root filesystem.")
             }
             backup.deleteRecursively()
+            onProgress?.invoke("Linux rootfs activation completed.")
             return Result(destination, actualHash, expanded)
         } catch (error: Exception) {
             staging.deleteRecursively()
