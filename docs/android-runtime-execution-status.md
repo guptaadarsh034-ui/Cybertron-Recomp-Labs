@@ -7,12 +7,13 @@ This document distinguishes packaged components, installed components, and devic
 The Android build workflow downloads these immutable, pinned archives and embeds them under `assets/runtime/` before Gradle packaging:
 
 - ARM64 Linux root filesystem from the pinned Winlator source commit (65,254,618 bytes; Git blob SHA-1 checked).
-- Box64 0.4.4 ARM64 overlay from the same pinned source commit (4,540,371 bytes; Git blob SHA-1 checked).
+- Box64 0.4.4 ARM64 overlay from the same pinned source commit (4,540,371 bytes; Git blob SHA-1 checked), plus its default `/etc/config.box64rc` configuration (2,893 bytes; Git blob SHA-1 checked).
+- Winlator rootfs patches overlay (4,174,031 bytes; Git blob SHA-1 checked), applied to the installed Linux rootfs.
 - Wine WOW64 11.23 package (98,499,932 bytes; SHA-256 checked).
 - DXVK 3.2 package (18,662,088 bytes; SHA-256 checked).
 - Android ARM64 PRoot executable and its loader files are packaged in `lib/arm64-v8a/`.
 
-The four runtime archives total 186,957,009 bytes before APK/DEX/native-library overhead. The build workflow verifies that all four assets are present and that the final APK is below 300 MiB. The app copies each embedded archive to cache, verifies its pinned size and digest, and passes it to the existing safe extractors. The archive cache copy is deleted after extraction.
+The four primary runtime archives total 186,957,009 bytes before the rootfs-patches overlay (4,174,031 bytes), Box64 configuration (2,893 bytes), APK/DEX and native-library overhead. The build workflow verifies that all four assets are present and that the final APK is below 300 MiB. The app copies each embedded archive to cache, verifies its pinned size and digest, and passes it to the existing safe extractors. The archive cache copy is deleted after extraction.
 
 ## What is not proven by packaging
 
