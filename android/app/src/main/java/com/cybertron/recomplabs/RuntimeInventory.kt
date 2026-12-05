@@ -55,7 +55,7 @@ internal object RuntimeInventory {
                 "Blocked until a PE32 x86 test program is proven to execute on this ARM64 device."),
             check("d3d9", "Direct3D 9 translation",
                 "Translates the game's Direct3D 9 calls to Vulkan.",
-                listOf("graphics/dxvk/d3d9.dll", "graphics/dxvk/d3d9"),
+                listOf("graphics/dxvk/x64/d3d9.dll", "graphics/dxvk/x32/d3d9.dll"),
                 "Blocked until the selected Wine + CPU-translation combination is running."),
             check("vulkan", "Vulkan graphics backend",
                 "Uses the Android system Vulkan driver by default; optional alternatives require device validation.",
