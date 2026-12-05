@@ -1,88 +1,155 @@
 # Cybertron Recomp Labs
 
-**Cybertron Recomp** is an independent research project exploring whether the Windows PC version of *Transformers: War for Cybertron* can run on Android ARM64 through a compatible Windows-on-Linux runtime.
+**Explore. Experiment. Recompile.**
 
-> **Current status: early architecture research and launcher-shell stage. No verified game boot or playable Android build is available yet.**
+Cybertron Recomp Labs is an independent Android ARM64 compatibility research project exploring whether the **Windows PC edition of Transformers: War for Cybertron** can be launched on Android devices through a Linux userspace, Windows compatibility software, and x86-to-ARM64 translation.
 
-## Release targets
+The project is experimental. It is **not an Xbox 360 emulator, not a completed native recompilation, and not currently a verified playable Android port**.
 
-| Milestone | Target |
+> [!IMPORTANT]
+> **Current status: experimental runtime integration.** The repository contains an Android launcher, pinned runtime packages, installation code, and diagnostic checks. Packaging those components does not prove that they execute correctly on a phone. Wine startup, 32-bit Windows application execution, Direct3D rendering, and the game itself still require real-device verification.
+
+## Project at a glance
+
+| Item | Details |
 |---|---|
-| First public beta | **25 December 2026** |
-| Runtime integration and compatibility testing | **January–March 2027** |
-| Stable launcher release | **April 2027**, or later in 2027 if validation requires it |
+| Project | Cybertron Recomp Labs |
+| Target platform | Android ARM64 |
+| Game edition under investigation | Transformers: War for Cybertron — Windows PC |
+| Main development branch | `pc-compatibility` |
+| Android test target | Snapdragon 6 Gen 1 class device |
+| Development status | Experimental; not game-playable verified |
+| Game files | Supplied and imported by the user; not distributed here |
 
-These are development targets, not guarantees. The Christmas beta is intended to provide a testable launcher and clearly labelled experimental features. It is not a promise that the game will already boot or be playable. The stable release will be delayed if its testing requirements are not met.
+## How the compatibility stack is intended to work
 
-See the full [Beta and Stable Release Plan](docs/beta-release-plan.md).
-
-## Development direction
-
-The active branch, `pc-compatibility`, investigates a stack in the general family of:
+The project is investigating a layered approach:
 
 ```text
-User-provided Windows PC game installation
+User's own Windows PC game files
               |
-      Windows compatibility layer
-       (Wine / compatible runtime)
+      Android launcher / importer
               |
-   x86 execution translation for ARM64
+       Linux userspace (PRoot)
               |
- Direct3D translation / Vulkan graphics
+       Wine Windows API layer
               |
-        Android ARM64
+      Box64 x86-64 translation
+       + Wine WOW64 support
+              |
+   DXVK: Direct3D 9 -> Vulkan
+              |
+       Android ARM64 device
 ```
 
-This is an architecture sketch, not a verified working configuration for this game. The exact 32-bit x86 execution path, Wine build, graphics translation layer, Vulkan driver, audio, input, and game-specific behavior must be tested independently.
+Each layer has to work before the next can be considered validated. In particular, the game's 32-bit x86 executable requires a working 32-bit Windows compatibility path; an ARM64 Android build alone is not sufficient.
 
-## GameHub Lite APK inspection
+## Runtime components
 
-The supplied GameHub Lite APK was inspected statically, not installed or executed. It contains a Wine-related Android interface and native bridge libraries including `libwinemu.so` and `libxserver.so`. The APK did not contain identifiable bundled Wine, Box64, DXVK, or Turnip runtime packages. GameHub's proprietary application code and libraries are not copied into this repository.
+The current runtime packaging work includes pinned upstream packages for:
 
-We will use GameHub as an architectural reference only. Runtime components must come from their own legitimate upstream sources, with licence and redistribution conditions reviewed before bundling.
+- **Linux root filesystem** — userspace files used by the runtime.
+- **PRoot** — rootless Linux userspace execution on Android.
+- **Box64** — x86-64 Linux application translation for ARM64.
+- **Wine WOW64** — Windows API compatibility, intended to support 32-bit Windows applications.
+- **DXVK** — Direct3D-to-Vulkan translation components.
 
-## Prior Xbox 360 research
+The app includes code to verify and extract the bundled packages. The following are **not yet confirmed by packaging alone**:
 
-The Xbox 360 / PowerPC-to-Android implementation has been removed from this active branch to avoid mixing incompatible approaches. Its history remains available on the previous `integration/rexglue-android` branch. No history was rewritten.
+- PRoot execution and guest Linux process startup on the target phone.
+- Box64 and Wine startup, including the `wine --version` check.
+- Execution of a 32-bit x86 Windows test application.
+- DXVK deployment into a Wine prefix and a successful Direct3D 9/Vulkan test.
+- Wine prefix creation and graphical Windows application display.
+- Windows audio output and Android touch/controller input.
+- Launching, rendering, or playing Transformers: War for Cybertron.
 
-## Legal and licensing policy
+See [Android Runtime Execution Status](docs/android-runtime-execution-status.md) for the component inventory and outstanding proof tests.
 
-- Users must provide their own legally obtained PC game files. No game executable, assets, or proprietary game data belongs in this repository or CI.
-- Do not copy GameHub Lite's proprietary code, resources, or libraries without permission.
-- Preserve upstream licence notices and source-offer obligations for any redistributed open-source component.
-- Do not auto-accept, forge, or sign third-party licence agreements on a user's behalf. The launcher may automate installation only where the licence permits it and must present required user-acceptance terms clearly.
-- Required user agreements must be shown accurately and accepted explicitly by the user. Acceptance is stored locally and tied to the applicable agreement version.
-- NVIDIA PhysX is not assumed to be required. We will first identify whether the PC game actually depends on PhysX and which version/API it uses.
-- This project is independent and is not affiliated with Hasbro, Activision, NVIDIA, Microsoft, or the Transformers franchise owners.
+## What the project is — and is not
 
-## Performance goals
+**This project is:**
+- An independent technical research and compatibility project.
+- Focused on Android ARM64 and the Windows PC game edition.
+- Built around independently sourced components with their own licences.
+- Intended to keep user-provided game files on the user's device.
 
-The initial target is a stable diagnostic launch on the target Snapdragon 6 Gen 1 Android device. A later performance target of approximately 18–22 FPS is aspirational, not a promise. Optimisation will be measurement-led: Vulkan/driver selection, CPU translation overhead, shader cache, resolution scaling, frame pacing, thermal limits, and memory use.
+**This project is not:**
+- An Xbox 360 / PowerPC emulator or the old Xbox recompilation branch.
+- A guarantee that the game will boot or reach playable performance.
+- A distributor of the original game, game assets, or proprietary GameHub files.
+- Affiliated with Hasbro, Activision, NVIDIA, Microsoft, or the Transformers rights holders.
 
-## Development milestones
+## Getting started
 
-1. [x] Create a separate PC-compatibility branch and preserve the prior Xbox research branch.
-2. [x] Remove the Xbox/PowerPC implementation from this branch.
-3. [x] Inspect the supplied GameHub Lite APK at a static file level.
-4. [ ] Confirm the PC game's exact architecture and graphics/API requirements from public metadata and user-side testing.
-5. [ ] Select legal upstream Wine and ARM64 x86-translation components; document exact versions and licences.
-6. [ ] Validate a minimal Windows test application on Android before attempting the game.
-7. [ ] Implement first-launch licence review and local acceptance records for agreements that require them.
-8. [ ] Add a game-file import flow that keeps all game data local.
-9. [ ] Test launch, rendering, audio, input, stability, and performance on real devices.
-10. [ ] Produce APKs only with clearly documented, verified functionality.
+At this stage, the repository is primarily for development and testing. A successful APK build means the Android application compiled; it does **not** mean the Windows runtime or game works.
 
-## Community and updates
+1. Open the repository's **Actions** tab and check the latest Android build for the `pc-compatibility` branch.
+2. Download an APK only from a successful workflow artifact or a clearly identified project release.
+3. Install it on a compatible ARM64 Android device. The Snapdragon 6 Gen 1 is a development test target, not a confirmed supported device.
+4. Open the app and use its runtime installation controls, if available in that build.
+5. Run the diagnostic checks and record the exact result. Do not treat a component as working just because it appears as installed.
+6. Import only your own legally obtained Windows PC game files if and when the game-import and launch flow is available in that build.
 
-- **Discord community:** [Join the Cybertron Recomp Labs Discord](https://discord.gg/9248eUbjg) for development discussions, testing coordination, and project updates.
-- **YouTube channel:** [Cybertron Recomp Labs Official](https://youtube.com/@cybertronrecomplabsofficial?si=oGvraAb0YDyw0dyw) for development videos and progress updates.
+Do not expect the game to launch until the Windows test-app, graphics, display, audio, and input validation steps have passed.
 
-## Repository
+## Development roadmap
 
-- `android/` — Android launcher shell and diagnostic UI.
-- `docs/pc-compatibility-roadmap.md` — architecture and implementation sequence.
-- `docs/gamehub-lite-apk-audit.md` — static inspection findings for the uploaded APK.
-- `docs/beta-release-plan.md` — beta and stable release targets and release gates.
-- `docs/` — research notes and licensing records.
+| Milestone | Status |
+|---|---|
+| Separate PC compatibility work from Xbox research | Complete |
+| Android launcher and diagnostic shell | Implemented |
+| Package pinned runtime archives and extraction support | Implemented in the runtime packaging work |
+| Verify PRoot and guest Linux execution on-device | Pending |
+| Verify Box64 + Wine WOW64 startup | Pending |
+| Run a 32-bit x86 Windows test application | Pending |
+| Activate and test DXVK / Direct3D 9 | Pending |
+| Add and verify Windows display, audio, and input | Pending |
+| Import and launch the user's own game installation | Pending |
+| Verify game rendering and actual gameplay | Pending |
 
-**Explore. Experiment. Recompile.**
+The beta target is **25 December 2026** and the stable-release target is **April 2027 or later**. These are planning targets, not promises. A release will be delayed rather than advertised as stable without passing its test requirements.
+
+- [PC Compatibility Roadmap](docs/pc-compatibility-roadmap.md)
+- [Android Runtime Execution Status](docs/android-runtime-execution-status.md)
+- [Beta and Stable Release Plan](docs/beta-release-plan.md)
+- [GameHub Lite APK Audit](docs/gamehub-lite-apk-audit.md)
+
+## Device and performance goals
+
+The initial device used for development testing is an **Oppo F29 5G with Snapdragon 6 Gen 1 and 8 GB RAM**. This is a test target only; compatibility has not been confirmed.
+
+An eventual performance goal of approximately **18–22 FPS** is experimental and unverified. Any performance claim must include the device, runtime versions, graphics settings, resolution, temperature, and measured results.
+
+## GameHub Lite research
+
+A supplied GameHub Lite APK was inspected statically as an architectural reference. Its proprietary application code and libraries are not copied into this project. Compatibility components must be obtained from their own upstream projects, and their licences and redistribution conditions must be respected.
+
+Read the [GameHub Lite APK Audit](docs/gamehub-lite-apk-audit.md).
+
+## Legal, licensing, and user responsibility
+
+- You must provide your own legally obtained copy of the Windows PC game and any required game data.
+- This repository and its releases must not contain the original game's executable, assets, or proprietary game data.
+- Third-party runtime components remain subject to their respective licences. Required notices and corresponding-source obligations must be provided where applicable.
+- Do not bypass, forge, or automatically accept third-party licence agreements. Any required user acceptance must be explicit.
+- NVIDIA PhysX is not assumed to be required; its relevance and version must be established before integration.
+- Project names and trademarks are used only to identify the subject of this independent research project.
+
+This README describes the project's research direction and current implementation status. It is not a compatibility guarantee or legal advice.
+
+## Community and development updates
+
+- **Discord:** [Join the Cybertron Recomp Labs community](https://discord.gg/9248eUbjg)
+- **YouTube:** [Cybertron Recomp Labs Official](https://youtube.com/@cybertronrecomplabsofficial?si=oGvraAb0YDyw0dyw)
+
+## Repository structure
+
+- `android/` — Android launcher and runtime integration.
+- `.github/workflows/` — automated Android build and artifact validation.
+- `docs/` — architecture notes, runtime status, audits, roadmap, and release planning.
+
+---
+
+**Cybertron Recomp Labs**  
+*Explore. Experiment. Recompile.*
