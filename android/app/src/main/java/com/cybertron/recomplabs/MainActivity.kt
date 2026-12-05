@@ -8,7 +8,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
-import android.widget.CheckBox
+import java.io.File
+import java.security.MessageDigest
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +24,8 @@ class MainActivity : Activity() {
     private lateinit var findingsCard: LinearLayout
     private val prefs by lazy { getSharedPreferences("cybertron_recomp", MODE_PRIVATE) }
     private val pickFolderRequest = 4102
+    private val pickPhysxRequest = 4103
+    private lateinit var physxInfoText: TextView
     private external fun nativeVulkanReport(): String
 
     companion object {
@@ -111,46 +114,17 @@ class MainActivity : Activity() {
         addGap(content, legal, 16)
 
         val physx = card()
-        addGap(physx, label("NVIDIA PHYSX LICENCE REVIEW", 12f, cyan, true), 8)
-        addGap(physx, label(
-            "The NVIDIA-published PhysX Driver EULA linked below lists PC/Mac, Xbox 360, Wii and PlayStation 3 as licensed platforms. Android is not listed in that document. This screen is a review acknowledgement only; it is not an NVIDIA signature, does not grant an Android licence, and does not authorize redistribution or installation of PhysX components.",
-            13f, orange, true
-        ), 10)
-        val eulaButton = Button(this).apply {
-            text = "OPEN NVIDIA PHYSX DRIVER EULA"
-            setOnClickListener {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.download.nvidia.com/PhysX/EULA/NVIDIA%20System%20Software.pdf"))
-                runCatching { startActivity(intent) }
-                    .onFailure { statusText.text = "Could not open the NVIDIA EULA link. Check your internet connection." }
-            }
+        addGap(physx, label("PHYSX WINDOWS INSTALLER", 12f, cyan, true), 8)
+        addGap(physx, label("Select the PhysX installer from your own game installation. Cybertron will copy it into private app storage and calculate its SHA-256 hash. This does not run the installer yet: Wine and a verified 32-bit x86 guest launcher are not integrated.", 13f, text), 10)
+        val pickPhysx = Button(this).apply {
+            this.text = "IMPORT PHYSX SETUP.EXE"
+            setOnClickListener { openPhysxPicker() }
         }
-        addGap(physx, eulaButton, 8)
-        val reviewed = CheckBox(this).apply {
-            text = "I have opened and reviewed the linked NVIDIA document. I understand that it does not establish Android usage rights."
-            setTextColor(0xFFEAF1F8.toInt())
-            textSize = 13f
-            isChecked = prefs.getBoolean("physx_eula_review_ack_2008", false)
-        }
-        addGap(physx, reviewed, 8)
-        val alreadyReviewed = prefs.getBoolean("physx_eula_review_ack_2008", false)
-        val acknowledge = Button(this).apply {
-            text = if (alreadyReviewed) "REVIEW ACKNOWLEDGED" else "SAVE REVIEW ACKNOWLEDGEMENT"
-            isEnabled = false
-            setOnClickListener {
-                if (reviewed.isChecked) {
-                    prefs.edit().putBoolean("physx_eula_review_ack_2008", true).apply()
-                    text = "REVIEW ACKNOWLEDGED"
-                    isEnabled = false
-                    statusText.text = "PhysX EULA review acknowledgement saved. No PhysX component has been installed or enabled."
-                }
-            }
-        }
-        reviewed.setOnCheckedChangeListener { _, checked ->
-            acknowledge.isEnabled = checked && !alreadyReviewed
-        }
-        if (!alreadyReviewed) acknowledge.isEnabled = reviewed.isChecked
-        addGap(physx, acknowledge, 0)
+        addGap(physx, pickPhysx, 8)
+        physxInfoText = label(savedPhysxSummary(), 12f, muted)
+        addGap(physx, physxInfoText, 0)
         addGap(content, physx, 16)
+
         addGap(content, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
 
         val scroll = ScrollView(this).apply {
@@ -179,6 +153,82 @@ class MainActivity : Activity() {
             append("Policy: system driver first; no system files are modified and no fallback driver is installed.")
         }
     }
+    private fun openPhysxPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, pickPhysxRequest)
+    }
+
+    private fun savedPhysxSummary(): String {
+        val name = prefs.getString("physx_installer_name", null)
+        val hash = prefs.getString("physx_installer_sha256", null)
+        val file = File(filesDir, "third_party_installers/physx_setup.exe")
+        return if (name != null && hash != null && file.isFile) {
+            "Imported: $name\nSHA-256: $hash\nSize: \${file.length()} bytes\nStatus: Stored locally; execution awaits Wine + x86 guest support."
+        } else "No PhysX installer imported. Original game files remain untouched."
+    }
+
+    private fun importPhysxInstaller(uri: Uri) {
+        val displayName = queryDisplayName(uri) ?: "physx_setup.exe"
+        if (!displayName.endsWith(".exe", ignoreCase = true)) {
+            physxInfoText.text = "Import rejected: choose a Windows .exe installer."
+            return
+        }
+        val peType = inspectPe(uri)
+        if (!peType.startsWith("32-bit x86")) {
+            physxInfoText.text = "Import rejected: expected a 32-bit x86 Windows installer; detected: $peType"
+            return
+        }
+        val directory = File(filesDir, "third_party_installers")
+        if (!directory.exists() && !directory.mkdirs()) {
+            physxInfoText.text = "Import failed: cannot create private installer storage."
+            return
+        }
+        val temporary = File(directory, "physx_setup.exe.tmp")
+        val destination = File(directory, "physx_setup.exe")
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            contentResolver.openInputStream(uri)?.use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 512L * 1024L * 1024L) throw IllegalStateException("Installer exceeds 512 MiB safety limit.")
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } ?: throw IllegalStateException("Android could not open the selected file.")
+            if (total < 1024L) throw IllegalStateException("Selected installer is unexpectedly small.")
+            if (destination.exists() && !destination.delete()) throw IllegalStateException("Could not replace previous staged installer.")
+            if (!temporary.renameTo(destination)) throw IllegalStateException("Could not finalize installer copy.")
+            val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            prefs.edit().putString("physx_installer_name", displayName)
+                .putString("physx_installer_sha256", hash).apply()
+            physxInfoText.text = savedPhysxSummary() + "\nPE type: $peType"
+            statusText.text = "PHYSX INSTALLER IMPORTED. It is stored privately but cannot run until Wine and 32-bit x86 execution are integrated."
+        } catch (e: Exception) {
+            temporary.delete()
+            physxInfoText.text = "Import failed: \${e.message ?: e.javaClass.simpleName}"
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return null
+    }
+
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -189,8 +239,13 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated by Android, retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != pickFolderRequest || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == pickPhysxRequest) {
+            importPhysxInstaller(uri)
+            return
+        }
+        if (requestCode != pickFolderRequest) return
         val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
         prefs.edit().putString("game_tree_uri", uri.toString()).apply()
