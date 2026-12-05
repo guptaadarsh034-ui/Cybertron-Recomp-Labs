@@ -264,6 +264,11 @@ class MainActivity : Activity() {
     }
 
     private fun downloadAndInstallExternalRuntime(spec: RuntimeExternalPackages.Spec) {
+        if (spec.id == "wine-wow64" &&
+            !File(filesDir, "runtime/rootfs/usr").isDirectory) {
+            rootFsInfoText.text = "Install the Linux ARM64 root filesystem first, then install Wine WOW64."
+            return
+        }
         rootFsInfoText.text = "Downloading and verifying " + spec.id + "…"
         Thread {
             try {
