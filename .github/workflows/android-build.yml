@@ -44,10 +44,10 @@ jobs:
           echo "$BADGING" | grep -F "versionName='0.14.0'" >/dev/null
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libvulkan_probe.so" >/dev/null
           mkdir -p dist
-          cp "$APK" dist/cybertron-recomp-labs-v0.14.0-arm64-vulkan-render-test.apk
+          cp "$APK" dist/cybertron-recomp-labs-v0.14.0-arm64-physx-eula-review.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: cybertron-recomp-labs-v0.14.0-arm64-vulkan-render-test
+          name: cybertron-recomp-labs-v0.14.0-arm64-physx-eula-review
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
