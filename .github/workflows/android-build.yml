@@ -90,16 +90,20 @@ jobs:
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -F "package: name='com.cybertron.recomplabs'" >/dev/null
           echo "$BADGING" | grep -F "versionName='0.21.0'" >/dev/null
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libvulkan_probe.so" >/dev/null
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot.so" >/dev/null
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot_loader.so" >/dev/null
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot_loader32.so" >/dev/null
-          unzip -l "$APK" | grep -F "assets/runtime/rootfs.tzst" >/dev/null
-          unzip -l "$APK" | grep -F "assets/runtime/box64-0.4.4.tzst" >/dev/null
-          unzip -l "$APK" | grep -F "assets/runtime/wine-11.23-amd64-wow64.tar.xz" >/dev/null
-          unzip -l "$APK" | grep -F "assets/runtime/dxvk-3.2.tar.gz" >/dev/null
-          unzip -l "$APK" | grep -F "assets/runtime/rootfs_patches.tzst" >/dev/null
-          unzip -l "$APK" | grep -F "assets/runtime/default.box64rc" >/dev/null
+          unzip -Z1 "$APK" > apk-entries.txt
+          for ENTRY in \
+            "lib/arm64-v8a/libvulkan_probe.so" \
+            "lib/arm64-v8a/libproot.so" \
+            "lib/arm64-v8a/libproot_loader.so" \
+            "lib/arm64-v8a/libproot_loader32.so" \
+            "assets/runtime/rootfs.tzst" \
+            "assets/runtime/box64-0.4.4.tzst" \
+            "assets/runtime/wine-11.23-amd64-wow64.tar.xz" \
+            "assets/runtime/dxvk-3.2.tar.gz" \
+            "assets/runtime/rootfs_patches.tzst" \
+            "assets/runtime/default.box64rc"; do
+            grep -Fxq "$ENTRY" apk-entries.txt || { echo "APK missing required entry: $ENTRY"; exit 1; }
+          done
           APK_BYTES=$(stat -c%s "$APK")
           echo "APK size: $APK_BYTES bytes"
           test "$APK_BYTES" -lt 314572800
