@@ -8,11 +8,9 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Small, pinned runtime package catalogue.
- *
- * Archives are fetched from an immutable Winlator source commit. The Git blob
- * object ID and exact byte count are checked before a package is accepted.
- * The APK contains no Wine/rootfs/Box64 archives; these remain separate downloads.
+ * Pinned metadata for the Linux rootfs and Box64 archives embedded in the APK.
+ * The asset loader verifies exact size and upstream Git blob identity before
+ * passing an archive to the safe private-storage extractors.
  */
 internal object RuntimePackageCatalog {
     data class Spec(
