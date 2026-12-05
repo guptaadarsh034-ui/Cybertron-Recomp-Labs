@@ -1,0 +1,75 @@
+package com.cybertron.recomplabs
+
+import android.content.Context
+import java.io.File
+
+/**
+ * Read-only inventory of optional Windows compatibility runtime payloads.
+ *
+ * This class deliberately does not mark a component usable merely because a
+ * similarly named file exists. Each layer needs a versioned, licensed package
+ * and a successful device-specific self-test before it can be enabled.
+ */
+internal object RuntimeInventory {
+    enum class State { MISSING, PRESENT_UNVERIFIED, VERIFIED, BLOCKED }
+
+    data class Component(
+        val id: String,
+        val title: String,
+        val purpose: String,
+        val expectedPaths: List<String>,
+        val state: State,
+        val detail: String
+    )
+
+    fun inspect(context: Context): List<Component> {
+        val root = File(context.filesDir, "runtime")
+        fun check(id: String, title: String, purpose: String, paths: List<String>,
+                  blockedReason: String? = null): Component {
+            if (blockedReason != null) {
+                return Component(id, title, purpose, paths, State.BLOCKED, blockedReason)
+            }
+            val found = paths.filter { File(root, it).isFile }
+            return if (found.isEmpty()) {
+                Component(id, title, purpose, paths, State.MISSING,
+                    "Not installed. No compatible, licence-cleared package is staged.")
+            } else {
+                Component(id, title, purpose, paths, State.PRESENT_UNVERIFIED,
+                    "Files found: ${found.joinToString()}. Version, integrity, licence and runtime test are not yet verified.")
+            }
+        }
+
+        return listOf(
+            check("rootfs", "Linux runtime filesystem",
+                "Provides the userspace environment used by the Windows compatibility stack.",
+                listOf("rootfs/version", "rootfs/usr")),
+            check("cpu", "x86-to-ARM64 translation",
+                "Runs x86 Windows/Wine processes on the ARM64 host.",
+                listOf("cpu/box64/box64")),
+            check("wine", "Wine",
+                "Provides Windows API compatibility and the per-game prefix.",
+                listOf("wine/bin/wine", "wine/bin/wineserver")),
+            check("wow32", "32-bit x86 guest execution",
+                "Required for a 32-bit x86 game executable and its installers.",
+                listOf("wine/lib/wine/i386-windows", "wine/lib/wine/x86_64-windows"),
+                "Blocked until a PE32 x86 test program is proven to execute on this ARM64 device."),
+            check("d3d9", "Direct3D 9 translation",
+                "Translates the game's Direct3D 9 calls to Vulkan.",
+                listOf("graphics/dxvk/d3d9.dll", "graphics/dxvk/d3d9"),
+                "Blocked until the selected Wine + CPU-translation combination is running."),
+            check("vulkan", "Vulkan graphics backend",
+                "Uses the Android system Vulkan driver by default; optional alternatives require device validation.",
+                listOf("graphics/driver/manifest.json")),
+            check("audio", "Windows guest audio",
+                "Routes guest audio to Android audio output.",
+                listOf("audio/manifest.json")),
+            check("input", "Windows guest input",
+                "Maps Android touch/controller input to Windows input APIs.",
+                listOf("input/manifest.json"))
+        )
+    }
+
+    fun runtimeRoot(context: Context): File = File(context.filesDir, "runtime").apply {
+        if (!exists()) mkdirs()
+    }
+}
