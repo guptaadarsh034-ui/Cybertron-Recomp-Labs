@@ -122,7 +122,7 @@ internal object RuntimeBundledPackages {
     )
 
     fun dxvk(context: Context) = copyVerified(
-        context, "runtime/dxvk-3.2.tar.gz",
+        context, "runtime/dxvk-3.2.archive",
         RuntimeExternalPackages.DXVK.filename,
         RuntimeExternalPackages.DXVK.expectedBytes,
         expectedSha256 = RuntimeExternalPackages.DXVK.sha256
