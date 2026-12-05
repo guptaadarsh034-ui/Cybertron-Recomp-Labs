@@ -86,7 +86,7 @@ class MainActivity : Activity() {
         val status = card()
         addGap(status, label("DEVELOPMENT STATUS", 12f, cyan, true), 10)
         addGap(status, label("The Android app can now select a local game folder and inspect Windows executable headers.", 14f, text, true), 8)
-        statusText = label("GAME EXECUTION: Not available yet. Wine, x86 translation and Direct3D 9 graphics integration are not included in this build.", 13f, orange, true)
+        statusText = label("GAME EXECUTION: Experimental runtime packages are installable. Windows launch, graphics, audio and input are not yet verified.", 13f, orange, true)
         addGap(status, statusText, 0)
         addGap(content, status, 16)
 
@@ -134,7 +134,7 @@ class MainActivity : Activity() {
 
         val physx = card()
         addGap(physx, label("PHYSX WINDOWS INSTALLER", 12f, cyan, true), 8)
-        addGap(physx, label("Select the PhysX installer from your own game installation. Cybertron will copy it into private app storage and calculate its SHA-256 hash. This does not run the installer yet: Wine and a verified 32-bit x86 guest launcher are not integrated.", 13f, text), 10)
+        addGap(physx, label("Select the PhysX installer from your own game installation. Cybertron will copy it into private app storage and calculate its SHA-256 hash. This does not run the installer automatically. Run it only after the Linux, PRoot, Box64, Wine and guest display/input layers have passed their checks.", 13f, text), 10)
         val pickPhysx = Button(this).apply {
             this.text = "IMPORT PHYSX SETUP.EXE"
             setOnClickListener { openPhysxPicker() }
@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         val rootFsCard = card()
         addGap(rootFsCard, label("LINUX ROOT FILESYSTEM (.TAR.ZST)", 12f, cyan, true), 8)
         addGap(rootFsCard, label(
-            "Install a compatible ARM64 Linux root filesystem into private app storage. The archive must be obtained from a trusted source and its SHA-256 must be verified. This adds rootfs extraction support only; it does not install Wine or make Windows programs executable yet.",
+            "Install a compatible ARM64 Linux root filesystem into private app storage. The archive must be obtained from a trusted source and its SHA-256 must be verified. The rootfs is the Linux userspace for PRoot. Wine and Box64 are installed separately; Windows execution still requires a successful runtime self-check.",
             13f, text
         ), 10)
         val pickRootFs = Button(this).apply {
@@ -176,11 +176,6 @@ class MainActivity : Activity() {
             setOnClickListener { downloadAndInstallBox64() }
         }
         addGap(rootFsCard, downloadBox64Button, 8)
-        val prootDownloadButton = Button(this).apply {
-            this.text = "DOWNLOAD & INSTALL ANDROID ARM64 PROOT (~118 KB)"
-            setOnClickListener { downloadAndInstallProot() }
-        }
-        addGap(rootFsCard, prootDownloadButton, 8)
         val wineDownloadButton = Button(this).apply {
             this.text = "DOWNLOAD WINE WOW64 11.23 (~98.5 MB)"
             setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.WINE_WOW64) }
@@ -272,32 +267,7 @@ class MainActivity : Activity() {
         rootFsInfoText.text = "Downloading Android ARM64 PRoot…"
         Thread {
             try {
-                val downloaded = RuntimeExternalPackages.download(this, RuntimeExternalPackages.PROOT_ANDROID)
-                val installed = RuntimeZipInstaller.install(
-                    downloaded.file,
-                    File(filesDir, "runtime/proot"),
-                    "proot"
-                )
-                runOnUiThread {
-                    rootFsInfoText.text = "Android ARM64 PRoot package installed. " +
-                        installed.files + " files, " + installed.bytesWritten +
-                        " bytes extracted. Linux guest launch path is now available for testing."
-                    statusText.text = "PRoot INSTALLED; TEST THE LINUX → BOX64 → WINE CHAIN."
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    rootFsInfoText.text = "PRoot download/install failed: " +
-                        (error.message ?: error.javaClass.simpleName)
-                    statusText.text = "PRoot INSTALLATION FAILED."
-                }
-            }
-        }.start()
-    }
-
-    private fun downloadAndInstallExternalRuntime(spec: RuntimeExternalPackages.Spec) {
-        if (spec.id == "wine-wow64" &&
-            !File(filesDir, "runtime/rootfs/usr").isDirectory) {
-            rootFsInfoText.text = "Install the Linux ARM64 root filesystem first, then install Wine WOW64."
+                val downloaded = RuntimeExternalPackages.download(this, RuntimeExternalPackages.PROOT_ANDROIoot filesystem first, then install Wine WOW64."
             return
         }
         rootFsInfoText.text = "Downloading and verifying " + spec.id + "…"
