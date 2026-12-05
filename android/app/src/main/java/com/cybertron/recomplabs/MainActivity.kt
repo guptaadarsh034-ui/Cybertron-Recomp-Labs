@@ -25,7 +25,9 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("cybertron_recomp", MODE_PRIVATE) }
     private val pickFolderRequest = 4102
     private val pickPhysxRequest = 4103
+    private val pickWfcSetupRequest = 4104
     private lateinit var physxInfoText: TextView
+    private lateinit var wfcSetupInfoText: TextView
     private external fun nativeVulkanReport(): String
 
     companion object {
@@ -73,7 +75,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.14.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.15.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -112,6 +114,18 @@ class MainActivity : Activity() {
         addGap(legal, label("INDEPENDENT COMPONENTS", 12f, cyan, true), 8)
         addGap(legal, label("No original game files or proprietary GameHub files are included. Runtime components must be independently sourced and redistributed under their licences.", 13f, text), 0)
         addGap(content, legal, 16)
+
+        val wfcSetup = card()
+        addGap(wfcSetup, label("WFC WINDOWS SETUP LAUNCHER", 12f, cyan, true), 8)
+        addGap(wfcSetup, label("Import your own Transformers: War for Cybertron setup.exe here. This accepts a Windows PE installer launcher independently of the PhysX-only importer. InstallShield installers may also need their original CAB/MSI data files beside setup.exe. Importing stores the file only; it does not execute or install the game or PhysX.", 13f, text), 10)
+        val pickWfcSetup = Button(this).apply {
+            this.text = "IMPORT WFC SETUP.EXE"
+            setOnClickListener { openWfcSetupPicker() }
+        }
+        addGap(wfcSetup, pickWfcSetup, 8)
+        wfcSetupInfoText = label(savedWfcSetupSummary(), 12f, muted)
+        addGap(wfcSetup, wfcSetupInfoText, 0)
+        addGap(content, wfcSetup, 16)
 
         val physx = card()
         addGap(physx, label("PHYSX WINDOWS INSTALLER", 12f, cyan, true), 8)
@@ -169,6 +183,72 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivityForResult(intent, pickPhysxRequest)
+    }
+
+    private fun openWfcSetupPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, pickWfcSetupRequest)
+    }
+
+    private fun savedWfcSetupSummary(): String {
+        val name = prefs.getString("wfc_setup_name", null)
+        val hash = prefs.getString("wfc_setup_sha256", null)
+        val file = File(filesDir, "third_party_installers/wfc_setup.exe")
+        return if (name != null && hash != null && file.isFile) {
+            "Imported: $name\\nSHA-256: $hash\\nSize: ${file.length()} bytes\\nStatus: Stored locally; Windows execution is not available in this build."
+        } else "No WFC setup launcher imported."
+    }
+
+    private fun importWfcSetup(uri: Uri) {
+        val displayName = queryDisplayName(uri) ?: "setup.exe"
+        if (!displayName.endsWith(".exe", ignoreCase = true)) {
+            wfcSetupInfoText.text = "Import rejected: choose the WFC Windows setup .exe."
+            return
+        }
+        val peType = inspectPe(uri)
+        if (peType != "32-bit x86 Windows executable" && peType != "64-bit x86-64 Windows executable") {
+            wfcSetupInfoText.text = "Import rejected: expected a Windows x86/x64 PE installer; detected: $peType"
+            return
+        }
+        val directory = File(filesDir, "third_party_installers")
+        if (!directory.exists() && !directory.mkdirs()) {
+            wfcSetupInfoText.text = "Import failed: cannot create private installer storage."
+            return
+        }
+        val temporary = File(directory, "wfc_setup.exe.tmp")
+        val destination = File(directory, "wfc_setup.exe")
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            contentResolver.openInputStream(uri)?.use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 1024L * 1024L * 1024L) throw IllegalStateException("Setup launcher exceeds 1 GiB safety limit.")
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } ?: throw IllegalStateException("Android could not open the selected file.")
+            if (total < 1024L) throw IllegalStateException("Selected setup launcher is unexpectedly small.")
+            if (destination.exists() && !destination.delete()) throw IllegalStateException("Could not replace previous WFC setup launcher.")
+            if (!temporary.renameTo(destination)) throw IllegalStateException("Could not finalize WFC setup copy.")
+            val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            prefs.edit().putString("wfc_setup_name", displayName)
+                .putString("wfc_setup_sha256", hash).apply()
+            wfcSetupInfoText.text = savedWfcSetupSummary() + "\\nPE type: $peType"
+            statusText.text = "WFC SETUP LAUNCHER IMPORTED. Stored locally; it cannot run until Wine and the required x86/x64 guest runtime are integrated."
+        } catch (e: Exception) {
+            temporary.delete()
+            wfcSetupInfoText.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
+        }
     }
 
     private fun savedPhysxSummary(): String {
@@ -252,6 +332,10 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         if (requestCode == pickPhysxRequest) {
             importPhysxInstaller(uri)
+            return
+        }
+        if (requestCode == pickWfcSetupRequest) {
+            importWfcSetup(uri)
             return
         }
         if (requestCode != pickFolderRequest) return
