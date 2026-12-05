@@ -27,6 +27,21 @@ jobs:
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Bundle pinned Android ARM64 PRoot and loaders
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/ahmed-alnassif/proot/releases/download/v26.10.08-a179d3e/proot-aarch64.zip"
+          EXPECTED="d621d71fb68bf07accbada37ffc4208cf4a963eed70916ee68f848cbd9555cc3"
+          curl --fail --location --retry 3 --output /tmp/proot-aarch64.zip "$URL"
+          echo "$EXPECTED  /tmp/proot-aarch64.zip" | sha256sum --check -
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          unzip -j /tmp/proot-aarch64.zip proot loader loader-m32 -d /tmp/proot-runtime
+          install -m 0755 /tmp/proot-runtime/proot android/app/src/main/jniLibs/arm64-v8a/libproot.so
+          install -m 0644 /tmp/proot-runtime/loader android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so
+          install -m 0644 /tmp/proot-runtime/loader-m32 android/app/src/main/jniLibs/arm64-v8a/libproot_loader32.so
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h android/app/src/main/jniLibs/arm64-v8a/libproot.so | grep -E "Class:.*ELF64|Machine:.*AArch64"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so | grep -E "Class:.*ELF64|Machine:.*AArch64"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -43,6 +58,9 @@ jobs:
           echo "$BADGING" | grep -F "package: name='com.cybertron.recomplabs'" >/dev/null
           echo "$BADGING" | grep -F "versionName='0.19.0'" >/dev/null
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libvulkan_probe.so" >/dev/null
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot.so" >/dev/null
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot_loader.so" >/dev/null
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libproot_loader32.so" >/dev/null
           mkdir -p dist
           cp "$APK" dist/cybertron-recomp-labs-v0.19.0-arm64-rootfs-installer.apk
       - uses: actions/upload-artifact@v4
