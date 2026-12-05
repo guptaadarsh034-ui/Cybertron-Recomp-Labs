@@ -29,7 +29,7 @@ internal object RuntimeInventory {
             if (blockedReason != null) {
                 return Component(id, title, purpose, paths, State.BLOCKED, blockedReason)
             }
-            val found = paths.filter { File(root, it).isFile }
+            val found = paths.filter { File(root, it).exists() }
             return if (found.isEmpty()) {
                 Component(id, title, purpose, paths, State.MISSING,
                     "Not installed. No compatible, licence-cleared package is staged.")
