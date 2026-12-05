@@ -12,8 +12,8 @@ android {
         applicationId = "com.cybertron.recomplabs"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.17.0"
+        versionCode = 18
+        versionName = "0.18.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -40,4 +40,6 @@ android {
 
 dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("com.github.luben:zstd-jni:1.5.6-9")
+    implementation("org.apache.commons:commons-compress:1.27.1")
 }
