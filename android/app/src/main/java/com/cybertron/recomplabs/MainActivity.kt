@@ -228,6 +228,12 @@ class MainActivity : Activity() {
                 val packageFile = RuntimeBundledPackages.rootfs(this)
                 val installed = RuntimeRootFsInstaller.install(this, packageFile.file, packageFile.sha256)
                 packageFile.file.delete()
+                val patches = RuntimeBundledPackages.rootfsPatches(this)
+                try {
+                    RuntimeOverlayInstaller.install(this, patches.file, patches.sha256, null)
+                } finally {
+                    patches.file.delete()
+                }
                 runOnUiThread {
                     rootFsInfoText.text = "Linux rootfs installed. " + installed.bytesWritten +
                         " expanded bytes; SHA-256 " + installed.sha256
@@ -251,6 +257,7 @@ class MainActivity : Activity() {
                     this, packageFile.file, packageFile.sha256, "usr/local/bin/box64"
                 )
                 packageFile.file.delete()
+                RuntimeBundledPackages.installBox64Config(this)
                 runOnUiThread {
                     rootFsInfoText.text = "Box64 overlay installed and verified. " +
                         installed.bytesWritten + " expanded bytes; SHA-256 " + installed.sha256
