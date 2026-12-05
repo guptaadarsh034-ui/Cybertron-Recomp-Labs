@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.20.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.21.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         val rootFsCard = card()
         addGap(rootFsCard, label("LINUX ROOT FILESYSTEM (.TAR.ZST)", 12f, cyan, true), 8)
         addGap(rootFsCard, label(
-            "Install a compatible ARM64 Linux root filesystem into private app storage. The archive must be obtained from a trusted source and its SHA-256 must be verified. The rootfs is the Linux userspace for PRoot. Wine and Box64 are installed separately; Windows execution still requires a successful runtime self-check.",
+            "The APK includes the pinned ARM64 Linux rootfs, Box64, Wine WOW64 and DXVK archives. Install each bundled package into private app storage below. The archives are integrity-checked before extraction; Windows execution still requires a successful device-side runtime self-check.",
             13f, text
         ), 10)
         val pickRootFs = Button(this).apply {
@@ -167,22 +167,22 @@ class MainActivity : Activity() {
         rootFsInfoText = label(savedRootFsSummary(), 12f, muted)
         addGap(rootFsCard, rootFsInfoText, 0)
         val downloadRootFsButton = Button(this).apply {
-            this.text = "DOWNLOAD & INSTALL LINUX ROOTFS (~65 MB)"
+            this.text = "INSTALL BUNDLED LINUX ROOTFS (~65 MB)"
             setOnClickListener { downloadAndInstallRootFs() }
         }
         addGap(rootFsCard, downloadRootFsButton, 8)
         val downloadBox64Button = Button(this).apply {
-            this.text = "DOWNLOAD & INSTALL BOX64 (~4.5 MB)"
+            this.text = "INSTALL BUNDLED BOX64 (~4.5 MB)"
             setOnClickListener { downloadAndInstallBox64() }
         }
         addGap(rootFsCard, downloadBox64Button, 8)
         val wineDownloadButton = Button(this).apply {
-            this.text = "DOWNLOAD WINE WOW64 11.23 (~98.5 MB)"
+            this.text = "INSTALL BUNDLED WINE WOW64 11.23 (~98.5 MB)"
             setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.WINE_WOW64) }
         }
         addGap(rootFsCard, wineDownloadButton, 8)
         val dxvkDownloadButton = Button(this).apply {
-            this.text = "DOWNLOAD DXVK 3.2 (~18.7 MB)"
+            this.text = "INSTALL BUNDLED DXVK 3.2 (~18.7 MB)"
             setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.DXVK) }
         }
         addGap(rootFsCard, dxvkDownloadButton, 8)
@@ -222,10 +222,10 @@ class MainActivity : Activity() {
         }
     }
     private fun downloadAndInstallRootFs() {
-        rootFsInfoText.text = "Downloading pinned Linux root filesystem…"
+        rootFsInfoText.text = "Copying and verifying the Linux rootfs embedded in this APK…"
         Thread {
             try {
-                val packageFile = RuntimePackageCatalog.download(this, RuntimePackageCatalog.ROOTFS)
+                val packageFile = RuntimeBundledPackages.rootfs(this)
                 val installed = RuntimeRootFsInstaller.install(this, packageFile.file, packageFile.sha256)
                 runOnUiThread {
                     rootFsInfoText.text = "Linux rootfs installed. " + installed.bytesWritten +
@@ -234,7 +234,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    rootFsInfoText.text = "Rootfs download/install failed: " +
+                    rootFsInfoText.text = "Bundled rootfs install failed: " +
                         (error.message ?: error.javaClass.simpleName)
                 }
             }
@@ -242,10 +242,10 @@ class MainActivity : Activity() {
     }
 
     private fun downloadAndInstallBox64() {
-        rootFsInfoText.text = "Downloading pinned Box64 ARM64 package…"
+        rootFsInfoText.text = "Copying and verifying Box64 embedded in this APK…"
         Thread {
             try {
-                val packageFile = RuntimePackageCatalog.download(this, RuntimePackageCatalog.BOX64)
+                val packageFile = RuntimeBundledPackages.box64(this)
                 val installed = RuntimeOverlayInstaller.install(
                     this, packageFile.file, packageFile.sha256, "usr/local/bin/box64"
                 )
@@ -256,7 +256,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    rootFsInfoText.text = "Box64 download/install failed: " +
+                    rootFsInfoText.text = "Bundled Box64 install failed: " +
                         (error.message ?: error.javaClass.simpleName)
                 }
             }
@@ -269,10 +269,10 @@ class MainActivity : Activity() {
             rootFsInfoText.text = "Install the Linux ARM64 root filesystem before Wine WOW64."
             return
         }
-        rootFsInfoText.text = "Downloading and verifying " + spec.id + "…"
+        rootFsInfoText.text = "Copying and verifying bundled " + spec.id + "…"
         Thread {
             try {
-                val downloaded = RuntimeExternalPackages.download(this, spec)
+                val downloaded = if (spec.id == "wine-wow64") RuntimeBundledPackages.wine(this) else RuntimeBundledPackages.dxvk(this)
                 val result = when (spec.id) {
                     "wine-wow64" -> RuntimeArchiveInstaller.install(
                         downloaded.file,
@@ -298,7 +298,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    rootFsInfoText.text = spec.id + " download/install failed: " +
+                    rootFsInfoText.text = spec.id + " bundled install failed: " +
                         (error.message ?: error.javaClass.simpleName)
                     statusText.text = "RUNTIME PACKAGE INSTALLATION FAILED."
                 }
