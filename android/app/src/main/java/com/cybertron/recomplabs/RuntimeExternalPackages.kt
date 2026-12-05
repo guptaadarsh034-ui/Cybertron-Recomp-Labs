@@ -22,15 +22,6 @@ internal object RuntimeExternalPackages {
 
     data class Result(val file: File, val bytes: Long, val sha256: String)
 
-    // Android NDK-built ARM64 PRoot package; archive SHA-256 is published by GitHub Releases.
-    val PROOT_ANDROID = Spec(
-        id = "proot-android",
-        filename = "proot-aarch64.zip",
-        url = "https://github.com/ahmed-alnassif/proot/releases/download/v26.10.08-a179d3e/proot-aarch64.zip",
-        expectedBytes = 118221L,
-        sha256 = "d621d71fb68bf07accbada37ffc4208cf4a963eed70916ee68f848cbd9555cc3"
-    )
-
     val WINE_WOW64 = Spec(
         id = "wine-wow64",
         filename = "wine-11.23-amd64-wow64.tar.xz",
