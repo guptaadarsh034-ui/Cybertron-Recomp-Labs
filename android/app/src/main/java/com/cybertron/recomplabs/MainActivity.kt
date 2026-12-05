@@ -125,6 +125,15 @@ class MainActivity : Activity() {
         addGap(physx, physxInfoText, 0)
         addGap(content, physx, 16)
 
+        val runtime = card()
+        addGap(runtime, label("WINDOWS RUNTIME INVENTORY", 12f, cyan, true), 10)
+        addGap(runtime, label(
+            RuntimeInventory.inspect(this).joinToString("\\n\\n") { item ->
+                "${item.title} — ${item.state}\\n${item.detail}"
+            }, 12f, text
+        ), 0)
+        addGap(content, runtime, 16)
+
         addGap(content, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
 
         val scroll = ScrollView(this).apply {
