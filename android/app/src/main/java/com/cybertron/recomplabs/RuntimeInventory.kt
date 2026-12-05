@@ -65,7 +65,14 @@ internal object RuntimeInventory {
                 listOf("audio/manifest.json")),
             check("input", "Windows guest input",
                 "Maps Android touch/controller input to Windows input APIs.",
-                listOf("input/manifest.json"))
+                listOf("input/manifest.json")),
+            check("launcher", "Windows guest process launcher",
+                "Starts guest Windows executables inside the configured runtime.",
+                listOf("launcher/manifest.json")),
+            check("physx", "PhysX runtime in Wine prefix",
+                "Tracks the user-installed PhysX runtime after an installer has actually run in the game prefix.",
+                listOf("prefixes/wfc/drive_c/windows/system32/PhysXCore.dll",
+                    "prefixes/wfc/drive_c/windows/syswow64/PhysXCore.dll"))
         )
     }
 
