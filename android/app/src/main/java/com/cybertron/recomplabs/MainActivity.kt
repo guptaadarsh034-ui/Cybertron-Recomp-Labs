@@ -263,11 +263,10 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun downloadAndInstallProot() {
-        rootFsInfoText.text = "Downloading Android ARM64 PRoot…"
-        Thread {
-            try {
-                val downloaded = RuntimeExternalPackages.download(this, RuntimeExternalPackages.PROOT_ANDROIoot filesystem first, then install Wine WOW64."
+    private fun downloadAndInstallExternalRuntime(spec: RuntimeExternalPackages.Spec) {
+        if (spec.id == "wine-wow64" &&
+            !File(filesDir, "runtime/rootfs/usr").isDirectory) {
+            rootFsInfoText.text = "Install the Linux ARM64 root filesystem before Wine WOW64."
             return
         }
         rootFsInfoText.text = "Downloading and verifying " + spec.id + "…"
@@ -294,9 +293,8 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     rootFsInfoText.text = spec.filename + " verified and extracted. " +
-                        result.bytesWritten + " bytes expanded to " + result.directory.absolutePath +
-                        ". DXVK is staged; prefix activation and runtime execution still require testing."
-                    statusText.text = spec.id.uppercase() + " VERIFIED AND EXTRACTED."
+                        result.bytesWritten + " bytes expanded to " + result.directory.absolutePath
+                    statusText.text = spec.id.uppercase() + " VERIFIED AND EXTRACTED; activation still needs testing."
                 }
             } catch (error: Exception) {
                 runOnUiThread {
