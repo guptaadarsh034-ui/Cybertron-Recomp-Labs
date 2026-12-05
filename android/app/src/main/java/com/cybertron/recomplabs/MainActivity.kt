@@ -176,6 +176,11 @@ class MainActivity : Activity() {
             setOnClickListener { downloadAndInstallBox64() }
         }
         addGap(rootFsCard, downloadBox64Button, 8)
+        val prootDownloadButton = Button(this).apply {
+            this.text = "DOWNLOAD & INSTALL ANDROID ARM64 PROOT (~118 KB)"
+            setOnClickListener { downloadAndInstallProot() }
+        }
+        addGap(rootFsCard, prootDownloadButton, 8)
         val wineDownloadButton = Button(this).apply {
             this.text = "DOWNLOAD WINE WOW64 11.23 (~98.5 MB)"
             setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.WINE_WOW64) }
@@ -263,6 +268,32 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun downloadAndInstallProot() {
+        rootFsInfoText.text = "Downloading Android ARM64 PRoot…"
+        Thread {
+            try {
+                val downloaded = RuntimeExternalPackages.download(this, RuntimeExternalPackages.PROOT_ANDROID)
+                val installed = RuntimeZipInstaller.install(
+                    downloaded.file,
+                    File(filesDir, "runtime/proot"),
+                    "proot"
+                )
+                runOnUiThread {
+                    rootFsInfoText.text = "Android ARM64 PRoot package installed. " +
+                        installed.files + " files, " + installed.bytesWritten +
+                        " bytes extracted. Linux guest launch path is now available for testing."
+                    statusText.text = "PRoot INSTALLED; TEST THE LINUX → BOX64 → WINE CHAIN."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = "PRoot download/install failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                    statusText.text = "PRoot INSTALLATION FAILED."
+                }
+            }
+        }.start()
+    }
+
     private fun downloadAndInstallExternalRuntime(spec: RuntimeExternalPackages.Spec) {
         if (spec.id == "wine-wow64" &&
             !File(filesDir, "runtime/rootfs/usr").isDirectory) {
@@ -329,24 +360,24 @@ class MainActivity : Activity() {
     }
 
     private fun runWineVersionCheck() {
-        rootFsInfoText.text = "Starting Box64 → Wine version self-check…"
+        rootFsInfoText.text = "Starting Android PRoot → Linux ARM64 → Box64 → Wine self-check…"
         Thread {
             try {
-                val result = RuntimeWineLauncher.runVersionCheck(this)
+                val result = RuntimeProotLauncher.runWineVersionCheck(this)
                 runOnUiThread {
-                    rootFsInfoText.text = "Wine self-check exit code: " + result.exitCode +
+                    rootFsInfoText.text = "PRoot/Wine self-check exit code: " + result.exitCode +
                         "\n" + result.output
                     statusText.text = if (result.exitCode == 0) {
-                        "BOX64 + WINE VERSION CHECK PASSED."
+                        "PRoot → BOX64 → WINE VERSION CHECK PASSED."
                     } else {
-                        "BOX64/WINE STARTED BUT SELF-CHECK FAILED. Review the output."
+                        "LINUX GUEST STARTED BUT BOX64/WINE SELF-CHECK FAILED. Review output."
                     }
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    rootFsInfoText.text = "Wine self-check failed: " +
+                    rootFsInfoText.text = "PRoot/Wine self-check failed: " +
                         (error.message ?: error.javaClass.simpleName)
-                    statusText.text = "WINE EXECUTION NOT VERIFIED."
+                    statusText.text = "LINUX → BOX64 → WINE EXECUTION NOT VERIFIED."
                 }
             }
         }.start()
