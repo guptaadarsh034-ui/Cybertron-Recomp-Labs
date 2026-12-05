@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -69,7 +70,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.13.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.14.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -108,6 +109,48 @@ class MainActivity : Activity() {
         addGap(legal, label("INDEPENDENT COMPONENTS", 12f, cyan, true), 8)
         addGap(legal, label("No original game files or proprietary GameHub files are included. Runtime components must be independently sourced and redistributed under their licences.", 13f, text), 0)
         addGap(content, legal, 16)
+
+        val physx = card()
+        addGap(physx, label("NVIDIA PHYSX LICENCE REVIEW", 12f, cyan, true), 8)
+        addGap(physx, label(
+            "The NVIDIA-published PhysX Driver EULA linked below lists PC/Mac, Xbox 360, Wii and PlayStation 3 as licensed platforms. Android is not listed in that document. This screen is a review acknowledgement only; it is not an NVIDIA signature, does not grant an Android licence, and does not authorize redistribution or installation of PhysX components.",
+            13f, orange, true
+        ), 10)
+        val eulaButton = Button(this).apply {
+            text = "OPEN NVIDIA PHYSX DRIVER EULA"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.download.nvidia.com/PhysX/EULA/NVIDIA%20System%20Software.pdf"))
+                runCatching { startActivity(intent) }
+                    .onFailure { statusText.text = "Could not open the NVIDIA EULA link. Check your internet connection." }
+            }
+        }
+        addGap(physx, eulaButton, 8)
+        val reviewed = CheckBox(this).apply {
+            text = "I have opened and reviewed the linked NVIDIA document. I understand that it does not establish Android usage rights."
+            setTextColor(text)
+            textSize = 13f
+            isChecked = prefs.getBoolean("physx_eula_review_ack_2008", false)
+        }
+        addGap(physx, reviewed, 8)
+        val alreadyReviewed = prefs.getBoolean("physx_eula_review_ack_2008", false)
+        val acknowledge = Button(this).apply {
+            text = if (alreadyReviewed) "REVIEW ACKNOWLEDGED" else "SAVE REVIEW ACKNOWLEDGEMENT"
+            isEnabled = false
+            setOnClickListener {
+                if (reviewed.isChecked) {
+                    prefs.edit().putBoolean("physx_eula_review_ack_2008", true).apply()
+                    text = "REVIEW ACKNOWLEDGED"
+                    isEnabled = false
+                    statusText.text = "PhysX EULA review acknowledgement saved. No PhysX component has been installed or enabled."
+                }
+            }
+        }
+        reviewed.setOnCheckedChangeListener { _, checked ->
+            acknowledge.isEnabled = checked && !alreadyReviewed
+        }
+        if (!alreadyReviewed) acknowledge.isEnabled = reviewed.isChecked
+        addGap(physx, acknowledge, 0)
+        addGap(content, physx, 16)
         addGap(content, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
 
         val scroll = ScrollView(this).apply {
