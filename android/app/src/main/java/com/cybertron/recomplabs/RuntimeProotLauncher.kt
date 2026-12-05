@@ -54,6 +54,8 @@ internal object RuntimeProotLauncher {
             "BOX64_NOBANNER=1",
             "BOX64_DYNAREC=1",
             "BOX64_DYNACACHE=0",
+            "BOX64_RCFILE=/etc/config.box64rc",
+            "BOX64_LD_LIBRARY_PATH=/lib/x86_64-linux-gnu",
             box64, wine, "--version"
         )
         val builder = ProcessBuilder(command)
