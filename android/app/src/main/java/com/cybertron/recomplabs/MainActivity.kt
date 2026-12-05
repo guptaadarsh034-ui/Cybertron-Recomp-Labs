@@ -116,6 +116,7 @@ class MainActivity : Activity() {
         addGap(graphics, label("SYSTEM GRAPHICS DRIVER + RENDER TEST", 12f, cyan, true), 8)
         addGap(graphics, label(graphicsDriverReport(), 13f, text), 0)
         addGap(content, graphics, 16)
+        addGap(content, Button(this).apply { text = "OPEN TOUCH CONTROLS — KEYBOARD / MOUSE / GAMEPAD"; setOnClickListener { startActivity(Intent(this@MainActivity, TouchControlsActivity::class.java)) } }, 16)
 
         val legal = card()
         addGap(legal, label("INDEPENDENT COMPONENTS", 12f, cyan, true), 8)
