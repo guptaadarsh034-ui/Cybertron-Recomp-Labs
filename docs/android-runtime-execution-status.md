@@ -1,4 +1,4 @@
-# Android runtime execution status
+# Android runtime execution status\n\n## v0.22.0 diagnostic improvement\n\nThe launcher now exposes a three-stage, device-side smoke test: (1) execute `uname -m` inside the PRoot Linux guest, (2) execute the ARM64 Box64 binary and read its version, and (3) run Wine `--version` through Box64. Each stage has a 45-second timeout, bounded output capture, and a distinct failure stage. A successful result proves only these three command-line checks; it does not prove 32-bit Windows PE execution, GUI display, DXVK, audio, input, or game compatibility. This code still requires a real-device run before any stage can be marked verified.\n
 
 This document distinguishes packaged components, installed components, and device-verified execution. A successful Gradle build does not prove that Windows programs run on a phone.
 
