@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Runs guest Linux commands through the Android-native PRoot executable. */
+/** Runs guest Linux commands through the Android-native PRoot binary bundled in jniLibs. */
 internal object RuntimeProotLauncher {
     data class Result(val exitCode: Int, val output: String)
 
@@ -18,11 +18,12 @@ internal object RuntimeProotLauncher {
         val linker64 = File("/system/bin/linker64")
         val box64 = "/usr/local/bin/box64"
         val wine = "/opt/wine/bin/wine"
+
         require(root.isDirectory && File(root, "usr").isDirectory) {
             "Install the ARM64 Linux root filesystem first."
         }
-        require(proot.isFile && proot.canExecute()) {
-            "Android ARM64 PRoot is not installed. Install the PRoot runtime package first."
+        require(proot.isFile && loader.isFile && loader32.isFile && linker64.isFile) {
+            "Bundled Android ARM64 PRoot or its ELF loader files are missing. Reinstall this APK."
         }
         require(File(root, box64.removePrefix("/")).isFile) {
             "Box64 is missing from the Linux rootfs. Install Box64 first."
@@ -32,8 +33,12 @@ internal object RuntimeProotLauncher {
         }
 
         val command = listOf(
+            linker64.absolutePath,
             proot.absolutePath,
             "--kill-on-exit",
+            "-0",
+            "--link2symlink",
+            "-L",
             "-r", root.absolutePath,
             "-w", "/",
             "-b", "/dev",
@@ -56,6 +61,10 @@ internal object RuntimeProotLauncher {
             .redirectErrorStream(true)
         builder.environment()["HOME"] = context.filesDir.absolutePath
         builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        builder.environment()["PROOT_LOADER"] = loader.absolutePath
+        builder.environment()["PROOT_LOADER_32"] = loader32.absolutePath
+        builder.environment()["PROOT_TMP_DIR"] = context.cacheDir.absolutePath
+
         val process = builder.start()
         val output = process.inputStream.bufferedReader().use { reader ->
             val result = StringBuilder()
@@ -64,7 +73,9 @@ internal object RuntimeProotLauncher {
                 val count = reader.read(buffer)
                 if (count < 0) break
                 result.append(buffer, 0, count)
-                require(result.length <= 256 * 1024) { "PRoot/Wine self-check output exceeded its limit." }
+                require(result.length <= 256 * 1024) {
+                    "PRoot/Wine self-check output exceeded its limit."
+                }
             }
             result.toString()
         }
