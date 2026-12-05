@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.18.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.19.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -176,6 +176,16 @@ class MainActivity : Activity() {
             setOnClickListener { downloadAndInstallBox64() }
         }
         addGap(rootFsCard, downloadBox64Button, 8)
+        val wineDownloadButton = Button(this).apply {
+            this.text = "DOWNLOAD WINE WOW64 11.23 (~98.5 MB)"
+            setOnClickListener { downloadExternalRuntime(RuntimeExternalPackages.WINE_WOW64) }
+        }
+        addGap(rootFsCard, wineDownloadButton, 8)
+        val dxvkDownloadButton = Button(this).apply {
+            this.text = "DOWNLOAD DXVK 3.2 (~18.7 MB)"
+            setOnClickListener { downloadExternalRuntime(RuntimeExternalPackages.DXVK) }
+        }
+        addGap(rootFsCard, dxvkDownloadButton, 8)
         val wineCheckButton = Button(this).apply {
             this.text = "RUN WINE VERSION SELF-CHECK"
             setOnClickListener { runWineVersionCheck() }
@@ -248,6 +258,27 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     rootFsInfoText.text = "Box64 download/install failed: " +
                         (error.message ?: error.javaClass.simpleName)
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadExternalRuntime(spec: RuntimeExternalPackages.Spec) {
+        rootFsInfoText.text = "Downloading " + spec.id + "…"
+        Thread {
+            try {
+                val result = RuntimeExternalPackages.download(this, spec)
+                runOnUiThread {
+                    rootFsInfoText.text = spec.filename + " downloaded and SHA-256 verified (" +
+                        result.bytes + " bytes). Stored at " + result.file.absolutePath +
+                        ". It is staged only; extraction, PRoot launch wiring and runtime testing are still pending."
+                    statusText.text = spec.id.uppercase() + " PACKAGE VERIFIED AND STAGED; NOT YET EXECUTABLE."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = spec.id + " download failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                    statusText.text = "RUNTIME PACKAGE DOWNLOAD FAILED."
                 }
             }
         }.start()
