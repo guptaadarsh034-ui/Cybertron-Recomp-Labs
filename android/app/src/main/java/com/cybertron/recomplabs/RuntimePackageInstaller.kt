@@ -62,7 +62,7 @@ internal object RuntimePackageInstaller {
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val entry = zip.nextEntry ?: break
-                    val name = entry.name.replace('\\\\', '/')
+                    val name = entry.name.replace('\\', '/')
                     require(name.isNotBlank() && !name.startsWith("/") &&
                         !name.matches(Regex("^[A-Za-z]:.*")) &&
                         name.split('/').none { it == ".." || it == "." }) {
