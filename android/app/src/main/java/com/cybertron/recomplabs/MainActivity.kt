@@ -167,7 +167,7 @@ class MainActivity : Activity() {
         val hash = prefs.getString("physx_installer_sha256", null)
         val file = File(filesDir, "third_party_installers/physx_setup.exe")
         return if (name != null && hash != null && file.isFile) {
-            "Imported: $name\nSHA-256: $hash\nSize: \${file.length()} bytes\nStatus: Stored locally; execution awaits Wine + x86 guest support."
+            "Imported: $name\nSHA-256: $hash\nSize: ${file.length()} bytes\nStatus: Stored locally; execution awaits Wine + x86 guest support."
         } else "No PhysX installer imported. Original game files remain untouched."
     }
 
@@ -215,7 +215,7 @@ class MainActivity : Activity() {
             statusText.text = "PHYSX INSTALLER IMPORTED. It is stored privately but cannot run until Wine and 32-bit x86 execution are integrated."
         } catch (e: Exception) {
             temporary.delete()
-            physxInfoText.text = "Import failed: \${e.message ?: e.javaClass.simpleName}"
+            physxInfoText.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
         }
     }
 
