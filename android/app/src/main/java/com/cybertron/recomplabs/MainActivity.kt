@@ -75,7 +75,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.15.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.16.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -261,14 +261,12 @@ class MainActivity : Activity() {
     }
 
     private fun importPhysxInstaller(uri: Uri) {
-        val displayName = queryDisplayName(uri) ?: "physx_setup.exe"
-        if (!displayName.endsWith(".exe", ignoreCase = true)) {
-            physxInfoText.text = "Import rejected: choose a Windows .exe installer."
-            return
-        }
+        // Some Android document providers omit or rewrite filename extensions.
+        // Identify the selected file by its PE header, not by its display-name suffix.
+        val displayName = queryDisplayName(uri)?.takeIf { it.isNotBlank() } ?: "physx_setup.exe"
         val peType = inspectPe(uri)
-        if (!peType.startsWith("32-bit x86")) {
-            physxInfoText.text = "Import rejected: expected a 32-bit x86 Windows installer; detected: $peType"
+        if (peType != "32-bit x86 Windows executable") {
+            physxInfoText.text = "Import rejected: selected file is not a 32-bit x86 Windows PE installer. Detected: $peType"
             return
         }
         val directory = File(filesDir, "third_party_installers")
