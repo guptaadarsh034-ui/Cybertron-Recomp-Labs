@@ -406,8 +406,7 @@ class MainActivity : Activity() {
             try {
                 val result = RuntimeProotLauncher.runWineVersionCheck(this)
                 runOnUiThread {
-                    rootFsInfoText.text = "PRoot/Wine self-check exit code: " + result.exitCode +
-                        "\n" + result.output
+                    rootFsInfoText.text = "Runtime diagnostic result (exit code " + result.exitCode + "):\n" + result.output
                     statusText.text = if (result.exitCode == 0) {
                         "PRoot + BOX64 + WINE SMOKE TESTS PASSED. PE32, graphics and game are still unverified."
                     } else {
