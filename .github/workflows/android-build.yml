@@ -37,16 +37,24 @@ jobs:
           BOX64_URL="https://raw.githubusercontent.com/brunodev85/winlator-app/f8a211ce7fd776de9a2642b45d166016876eaa86/app/src/main/assets/box64/box64-0.4.4.tzst"
           WINE_URL="https://github.com/Kron4ek/Wine-Builds/releases/download/11.23/wine-11.23-amd64-wow64.tar.xz"
           DXVK_URL="https://github.com/doitsujin/dxvk/releases/download/v3.2/dxvk-3.2.tar.gz"
+          PATCHES_URL="https://raw.githubusercontent.com/brunodev85/winlator-app/f8a211ce7fd776de9a2642b45d166016876eaa86/app/src/main/assets/rootfs_patches.tzst"
+          BOX64RC_URL="https://raw.githubusercontent.com/brunodev85/winlator-app/f8a211ce7fd776de9a2642b45d166016876eaa86/app/src/main/assets/box64/default.box64rc"
           curl --fail --location --retry 3 "$ROOTFS_URL" -o "$ASSETS/rootfs.tzst"
           curl --fail --location --retry 3 "$BOX64_URL" -o "$ASSETS/box64-0.4.4.tzst"
           curl --fail --location --retry 3 "$WINE_URL" -o "$ASSETS/wine-11.23-amd64-wow64.tar.xz"
           curl --fail --location --retry 3 "$DXVK_URL" -o "$ASSETS/dxvk-3.2.tar.gz"
+          curl --fail --location --retry 3 "$PATCHES_URL" -o "$ASSETS/rootfs_patches.tzst"
+          curl --fail --location --retry 3 "$BOX64RC_URL" -o "$ASSETS/default.box64rc"
           test "$(stat -c%s "$ASSETS/rootfs.tzst")" = "65254618"
           test "$(stat -c%s "$ASSETS/box64-0.4.4.tzst")" = "4540371"
           test "$(stat -c%s "$ASSETS/wine-11.23-amd64-wow64.tar.xz")" = "98499932"
           test "$(stat -c%s "$ASSETS/dxvk-3.2.tar.gz")" = "18662088"
+          test "$(stat -c%s "$ASSETS/rootfs_patches.tzst")" = "4174031"
+          test "$(stat -c%s "$ASSETS/default.box64rc")" = "2893"
           test "$(git hash-object "$ASSETS/rootfs.tzst")" = "3276da2f280707ccfded5dd76181e7bf7a53ec6e"
           test "$(git hash-object "$ASSETS/box64-0.4.4.tzst")" = "c505bc89a765f1e259491730f3064772bfb5e00f"
+          test "$(git hash-object "$ASSETS/rootfs_patches.tzst")" = "5d2ce398eb79f425da09a31e5cd47550df9b8884"
+          test "$(git hash-object "$ASSETS/default.box64rc")" = "c4e0f60ed7787f060d36697f0522c02a6c978b28"
           echo "9f5cda8a0f5f8ca0e08337fd133952ae49f0eddf9f63a6879ccec47cdfcc294d  $ASSETS/wine-11.23-amd64-wow64.tar.xz" | sha256sum --check -
           echo "17449ed21602377971289eb2984750699825ac1bac3bbfa2426b2bba0f355692  $ASSETS/dxvk-3.2.tar.gz" | sha256sum --check -
           echo "Bundled archive bytes:"
@@ -90,6 +98,8 @@ jobs:
           unzip -l "$APK" | grep -F "assets/runtime/box64-0.4.4.tzst" >/dev/null
           unzip -l "$APK" | grep -F "assets/runtime/wine-11.23-amd64-wow64.tar.xz" >/dev/null
           unzip -l "$APK" | grep -F "assets/runtime/dxvk-3.2.tar.gz" >/dev/null
+          unzip -l "$APK" | grep -F "assets/runtime/rootfs_patches.tzst" >/dev/null
+          unzip -l "$APK" | grep -F "assets/runtime/default.box64rc" >/dev/null
           APK_BYTES=$(stat -c%s "$APK")
           echo "APK size: $APK_BYTES bytes"
           test "$APK_BYTES" -lt 314572800
