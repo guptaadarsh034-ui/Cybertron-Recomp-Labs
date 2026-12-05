@@ -19,12 +19,12 @@ internal object RuntimeOverlayInstaller {
         context: Context,
         archive: File,
         expectedSha256: String,
-        requiredRelativePath: String,
+        requiredRelativePath: String? = null,
         maxExpandedBytes: Long = 2L * 1024L * 1024L * 1024L
     ): Result {
         require(expectedSha256.matches(Regex("[0-9a-fA-F]{64}")))
-        require(requiredRelativePath.isNotBlank() && !requiredRelativePath.startsWith("/") &&
-            requiredRelativePath.split('/').none { it == ".." || it == "." })
+        require(requiredRelativePath == null || (requiredRelativePath.isNotBlank() && !requiredRelativePath.startsWith("/") &&
+            requiredRelativePath.split('/').none { it == ".." || it == "." }))
         require(archive.isFile && archive.length() > 0L)
 
         val digest = MessageDigest.getInstance("SHA-256")
@@ -115,11 +115,11 @@ internal object RuntimeOverlayInstaller {
                     }
                 }
             }
-            require(File(staging, requiredRelativePath).isFile) {
+            if (requiredRelativePath != null) require(File(staging, requiredRelativePath).isFile) {
                 "Component archive did not contain " + requiredRelativePath
             }
             mergeTree(staging, root, backup)
-            require(File(root, requiredRelativePath).isFile) {
+            if (requiredRelativePath != null) require(File(root, requiredRelativePath).isFile) {
                 "Component overlay did not activate its required executable."
             }
             backup.deleteRecursively()
