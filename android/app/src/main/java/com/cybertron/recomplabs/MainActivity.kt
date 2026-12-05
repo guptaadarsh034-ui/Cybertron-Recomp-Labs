@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         addGap(physx, eulaButton, 8)
         val reviewed = CheckBox(this).apply {
             text = "I have opened and reviewed the linked NVIDIA document. I understand that it does not establish Android usage rights."
-            setTextColor(text)
+            setTextColor(0xFFEAF1F8.toInt())
             textSize = 13f
             isChecked = prefs.getBoolean("physx_eula_review_ack_2008", false)
         }
