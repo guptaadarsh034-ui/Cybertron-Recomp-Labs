@@ -166,6 +166,21 @@ class MainActivity : Activity() {
         addGap(rootFsCard, pickRootFs, 8)
         rootFsInfoText = label(savedRootFsSummary(), 12f, muted)
         addGap(rootFsCard, rootFsInfoText, 0)
+        val downloadRootFsButton = Button(this).apply {
+            text = "DOWNLOAD & INSTALL LINUX ROOTFS (~65 MB)"
+            setOnClickListener { downloadAndInstallRootFs() }
+        }
+        addGap(rootFsCard, downloadRootFsButton, 8)
+        val downloadBox64Button = Button(this).apply {
+            text = "DOWNLOAD & INSTALL BOX64 (~4.5 MB)"
+            setOnClickListener { downloadAndInstallBox64() }
+        }
+        addGap(rootFsCard, downloadBox64Button, 8)
+        val wineCheckButton = Button(this).apply {
+            text = "RUN WINE VERSION SELF-CHECK"
+            setOnClickListener { runWineVersionCheck() }
+        }
+        addGap(rootFsCard, wineCheckButton, 8)
         addGap(content, rootFsCard, 16)
 
         addGap(content, label("Explore. Experiment. Recompile.", 12f, muted, true), 0)
@@ -196,6 +211,72 @@ class MainActivity : Activity() {
             append("Policy: system driver first; no system files are modified and no fallback driver is installed.")
         }
     }
+    private fun downloadAndInstallRootFs() {
+        rootFsInfoText.text = "Downloading pinned Linux root filesystem…"
+        Thread {
+            try {
+                val packageFile = RuntimePackageCatalog.download(this, RuntimePackageCatalog.ROOTFS)
+                val installed = RuntimeRootFsInstaller.install(this, packageFile.file, packageFile.sha256)
+                runOnUiThread {
+                    rootFsInfoText.text = "Linux rootfs installed. " + installed.bytesWritten +
+                        " expanded bytes; SHA-256 " + installed.sha256
+                    statusText.text = "LINUX ROOTFS VERIFIED AND INSTALLED. Next install Box64."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = "Rootfs download/install failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstallBox64() {
+        rootFsInfoText.text = "Downloading pinned Box64 ARM64 package…"
+        Thread {
+            try {
+                val packageFile = RuntimePackageCatalog.download(this, RuntimePackageCatalog.BOX64)
+                val installed = RuntimeOverlayInstaller.install(
+                    this, packageFile.file, packageFile.sha256, "usr/local/bin/box64"
+                )
+                runOnUiThread {
+                    rootFsInfoText.text = "Box64 overlay installed and verified. " +
+                        installed.bytesWritten + " expanded bytes; SHA-256 " + installed.sha256
+                    statusText.text = "BOX64 FILES INSTALLED. Running Wine self-check will test actual process execution."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = "Box64 download/install failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                }
+            }
+        }.start()
+    }
+
+    private fun runWineVersionCheck() {
+        rootFsInfoText.text = "Starting Box64 → Wine version self-check…"
+        Thread {
+            try {
+                val result = RuntimeWineLauncher.runVersionCheck(this)
+                runOnUiThread {
+                    rootFsInfoText.text = "Wine self-check exit code: " + result.exitCode +
+                        "\n" + result.output
+                    statusText.text = if (result.exitCode == 0) {
+                        "BOX64 + WINE VERSION CHECK PASSED."
+                    } else {
+                        "BOX64/WINE STARTED BUT SELF-CHECK FAILED. Review the output."
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = "Wine self-check failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                    statusText.text = "WINE EXECUTION NOT VERIFIED."
+                }
+            }
+        }.start()
+    }
+
     private fun openRootFsPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
