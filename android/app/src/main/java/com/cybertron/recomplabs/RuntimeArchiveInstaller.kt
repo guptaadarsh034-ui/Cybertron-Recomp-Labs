@@ -7,6 +7,7 @@ import com.github.luben.zstd.ZstdInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.zip.GZIPInputStream
 import java.io.BufferedInputStream
 import java.io.GZIPInputStream
 import java.nio.file.Files
