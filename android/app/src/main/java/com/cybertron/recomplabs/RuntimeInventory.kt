@@ -40,6 +40,9 @@ internal object RuntimeInventory {
         }
 
         return listOf(
+            check("proot", "Android PRoot execution engine",
+                "Runs ARM64 Linux userspace processes without root access.",
+                listOf("proot/proot")),
             check("rootfs", "Linux runtime filesystem",
                 "Provides the userspace environment used by the Windows compatibility stack.",
                 listOf("rootfs/usr", "rootfs/opt/wine")),
