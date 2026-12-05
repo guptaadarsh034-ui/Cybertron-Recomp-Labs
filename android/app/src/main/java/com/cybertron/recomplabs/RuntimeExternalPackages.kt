@@ -44,49 +44,78 @@ internal object RuntimeExternalPackages {
         require(folder.exists() || folder.mkdirs()) { "Cannot create runtime download directory." }
         val destination = File(folder, spec.filename)
         val temporary = File(folder, spec.filename + ".part")
-        temporary.delete()
+        var lastError: Exception? = null
 
-        val digest = MessageDigest.getInstance("SHA-256")
-        val connection = (URL(spec.url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 20000
-            readTimeout = 90000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Cybertron-Recomp-Labs/0.19")
-            setRequestProperty("Accept", "application/octet-stream")
-        }
-        try {
-            connection.connect()
-            require(connection.responseCode == HttpURLConnection.HTTP_OK) {
-                "Package server returned HTTP " + connection.responseCode
-            }
-            var received = 0L
-            connection.inputStream.use { input ->
-                FileOutputStream(temporary).buffered().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        received += count
-                        require(received <= spec.expectedBytes) { "Package exceeded its pinned size." }
-                        digest.update(buffer, 0, count)
-                        output.write(buffer, 0, count)
+        for (attempt in 1..3) {
+            temporary.delete()
+            val digest = MessageDigest.getInstance("SHA-256")
+            var connection: HttpURLConnection? = null
+            try {
+                var current = URL(spec.url)
+                var redirects = 0
+                while (true) {
+                    connection = (current.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 30000
+                        readTimeout = 180000
+                        instanceFollowRedirects = false
+                        useCaches = false
+                        setRequestProperty("User-Agent", "Cybertron-Recomp-Labs/0.19 Android")
+                        setRequestProperty("Accept", "application/octet-stream")
+                        setRequestProperty("Connection", "close")
+                    }
+                    connection.connect()
+                    val code = connection.responseCode
+                    if (code in listOf(301, 302, 303, 307, 308)) {
+                        val location = connection.getHeaderField("Location")
+                            ?: throw IllegalStateException("Package server returned a redirect without a target.")
+                        connection.disconnect()
+                        connection = null
+                        redirects++
+                        require(redirects <= 8) { "Too many package download redirects." }
+                        current = URL(current, location)
+                        continue
+                    }
+                    require(code == HttpURLConnection.HTTP_OK) {
+                        "Package server returned HTTP " + code
+                    }
+                    break
+                }
+
+                var received = 0L
+                connection!!.inputStream.use { input ->
+                    FileOutputStream(temporary).buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            received += count
+                            require(received <= spec.expectedBytes) { "Package exceeded its pinned size." }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                        }
                     }
                 }
+                require(received == spec.expectedBytes) {
+                    "Package size mismatch: expected " + spec.expectedBytes + ", received " + received
+                }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                require(actual == spec.sha256) { "Package SHA-256 verification failed." }
+                if (destination.exists()) require(destination.delete()) { "Cannot replace previous package." }
+                require(temporary.renameTo(destination)) { "Cannot finalize downloaded package." }
+                return Result(destination, received, actual)
+            } catch (error: Exception) {
+                lastError = error
+                temporary.delete()
+                if (error is IllegalArgumentException || error is IllegalStateException) throw error
+                if (attempt < 3) Thread.sleep(1200L * attempt)
+            } finally {
+                connection?.disconnect()
             }
-            require(received == spec.expectedBytes) {
-                "Package size mismatch: expected " + spec.expectedBytes + ", received " + received
-            }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            require(actual == spec.sha256) { "Package SHA-256 verification failed." }
-            if (destination.exists()) require(destination.delete()) { "Cannot replace previous package." }
-            require(temporary.renameTo(destination)) { "Cannot finalize downloaded package." }
-            return Result(destination, received, actual)
-        } catch (error: Exception) {
-            temporary.delete()
-            throw error
-        } finally {
-            connection.disconnect()
         }
+        throw IllegalStateException(
+            "Download failed after 3 attempts: " + (lastError?.message ?: "network connection failed"),
+            lastError
+        )
     }
 }
