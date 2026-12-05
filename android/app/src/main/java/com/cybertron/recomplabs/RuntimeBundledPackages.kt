@@ -88,6 +88,32 @@ internal object RuntimeBundledPackages {
         expectedGitBlobSha1 = RuntimePackageCatalog.BOX64.expectedGitBlobSha1
     )
 
+    fun rootfsPatches(context: Context) = copyVerified(
+        context, "runtime/rootfs_patches.tzst", "rootfs_patches.tzst",
+        4174031L,
+        expectedGitBlobSha1 = "5d2ce398eb79f425da09a31e5cd47550df9b8884"
+    )
+
+    fun installBox64Config(context: Context) {
+        val archive = copyVerified(
+            context, "runtime/default.box64rc", "default.box64rc",
+            2893L,
+            expectedGitBlobSha1 = "c4e0f60ed7787f060d36697f0522c02a6c978b28"
+        )
+        try {
+            val root = File(context.filesDir, "runtime/rootfs").canonicalFile
+            require(File(root, "usr").isDirectory) { "Install the Linux rootfs before the Box64 configuration." }
+            val destination = File(root, "etc/config.box64rc").canonicalFile
+            require(destination.path.startsWith(root.path + File.separator)) { "Box64 configuration escaped the Linux rootfs." }
+            require(destination.parentFile?.exists() == true || destination.parentFile?.mkdirs() == true) {
+                "Cannot create the Box64 configuration directory."
+            }
+            archive.file.copyTo(destination, overwrite = true)
+        } finally {
+            archive.file.delete()
+        }
+    }
+
     fun wine(context: Context) = copyVerified(
         context, "runtime/wine-11.23-amd64-wow64.tar.xz",
         RuntimeExternalPackages.WINE_WOW64.filename,
