@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         addGap(content, label("CYBERTRON RECOMP LABS", 24f, text, true), 8)
-        addGap(content, label("PC COMPATIBILITY • VERSION 0.21.0", 11f, cyan, true), 6)
+        addGap(content, label("PC COMPATIBILITY • VERSION 0.22.0", 11f, cyan, true), 6)
         addGap(content, label("ANDROID ARM64 • EXPERIMENTAL RESEARCH", 12f, muted, true), 20)
 
         val status = card()
@@ -193,7 +193,7 @@ class MainActivity : Activity() {
         }
         addGap(rootFsCard, installAllRuntimeButton, 8)
         val wineCheckButton = Button(this).apply {
-            this.text = "RUN WINE VERSION SELF-CHECK"
+            this.text = "RUN 3-STAGE LINUX / BOX64 / WINE TEST"
             setOnClickListener { runWineVersionCheck() }
         }
         addGap(rootFsCard, wineCheckButton, 8)
@@ -401,7 +401,7 @@ class MainActivity : Activity() {
     }
 
     private fun runWineVersionCheck() {
-        rootFsInfoText.text = "Starting Android PRoot → Linux ARM64 → Box64 → Wine self-check…"
+        rootFsInfoText.text = "Running three timed tests: PRoot Linux guest, native ARM64 Box64, then Wine through Box64…"
         Thread {
             try {
                 val result = RuntimeProotLauncher.runWineVersionCheck(this)
@@ -409,9 +409,9 @@ class MainActivity : Activity() {
                     rootFsInfoText.text = "PRoot/Wine self-check exit code: " + result.exitCode +
                         "\n" + result.output
                     statusText.text = if (result.exitCode == 0) {
-                        "PRoot → BOX64 → WINE VERSION CHECK PASSED."
+                        "PRoot + BOX64 + WINE SMOKE TESTS PASSED. PE32, graphics and game are still unverified."
                     } else {
-                        "LINUX GUEST STARTED BUT BOX64/WINE SELF-CHECK FAILED. Review output."
+                        "RUNTIME CHAIN FAILED AT A DIAGNOSTIC STAGE. Read the exact failure above."
                     }
                 }
             } catch (error: Exception) {
