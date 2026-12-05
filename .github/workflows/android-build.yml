@@ -89,7 +89,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -F "package: name='com.cybertron.recomplabs'" >/dev/null
-          echo "$BADGING" | grep -F "versionName='0.21.0'" >/dev/null
+          echo "$BADGING" | grep -F "versionName='0.22.0'" >/dev/null
           unzip -Z1 "$APK" > apk-entries.txt
           for ENTRY in \
             "lib/arm64-v8a/libvulkan_probe.so" \
@@ -108,10 +108,10 @@ jobs:
           echo "APK size: $APK_BYTES bytes"
           test "$APK_BYTES" -lt 314572800
           mkdir -p dist
-          cp "$APK" dist/cybertron-recomp-labs-v0.21.0-arm64-bundled-runtime.apk
+          cp "$APK" dist/cybertron-recomp-labs-v0.22.0-arm64-runtime-diagnostics.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: cybertron-recomp-labs-v0.21.0-arm64-bundled-runtime
+          name: cybertron-recomp-labs-v0.22.0-arm64-runtime-diagnostics
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
