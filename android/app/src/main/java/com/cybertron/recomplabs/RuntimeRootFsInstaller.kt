@@ -57,7 +57,7 @@ internal object RuntimeRootFsInstaller {
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val entry = tar.nextTarEntry ?: break
-                    var name = entry.name.replace('\\\\', '/')
+                    var name = entry.name.replace('\\', '/')
                     while (name.startsWith("./")) name = name.substring(2)
                     if (name.isBlank() || name == ".") continue
                     require(!name.startsWith("/") && !name.matches(Regex("^[A-Za-z]:.*")) &&
