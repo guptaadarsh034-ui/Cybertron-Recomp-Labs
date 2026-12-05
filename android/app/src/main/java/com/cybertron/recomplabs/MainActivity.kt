@@ -178,12 +178,12 @@ class MainActivity : Activity() {
         addGap(rootFsCard, downloadBox64Button, 8)
         val wineDownloadButton = Button(this).apply {
             this.text = "DOWNLOAD WINE WOW64 11.23 (~98.5 MB)"
-            setOnClickListener { downloadExternalRuntime(RuntimeExternalPackages.WINE_WOW64) }
+            setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.WINE_WOW64) }
         }
         addGap(rootFsCard, wineDownloadButton, 8)
         val dxvkDownloadButton = Button(this).apply {
             this.text = "DOWNLOAD DXVK 3.2 (~18.7 MB)"
-            setOnClickListener { downloadExternalRuntime(RuntimeExternalPackages.DXVK) }
+            setOnClickListener { downloadAndInstallExternalRuntime(RuntimeExternalPackages.DXVK) }
         }
         addGap(rootFsCard, dxvkDownloadButton, 8)
         val wineCheckButton = Button(this).apply {
@@ -258,6 +258,45 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     rootFsInfoText.text = "Box64 download/install failed: " +
                         (error.message ?: error.javaClass.simpleName)
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstallExternalRuntime(spec: RuntimeExternalPackages.Spec) {
+        rootFsInfoText.text = "Downloading and verifying " + spec.id + "…"
+        Thread {
+            try {
+                val downloaded = RuntimeExternalPackages.download(this, spec)
+                val result = when (spec.id) {
+                    "wine-wow64" -> RuntimeArchiveInstaller.install(
+                        downloaded.file,
+                        File(filesDir, "runtime/rootfs/opt/wine"),
+                        RuntimeArchiveInstaller.Compression.XZ,
+                        "bin/wine",
+                        stripTopDirectory = true,
+                        maxExpandedBytes = 4L * 1024L * 1024L * 1024L
+                    )
+                    "dxvk" -> RuntimeArchiveInstaller.install(
+                        downloaded.file,
+                        File(filesDir, "runtime/graphics/dxvk"),
+                        RuntimeArchiveInstaller.Compression.GZIP,
+                        "x64/d3d9.dll",
+                        stripTopDirectory = true
+                    )
+                    else -> throw IllegalArgumentException("Unknown external runtime package.")
+                }
+                runOnUiThread {
+                    rootFsInfoText.text = spec.filename + " verified and extracted. " +
+                        result.bytesWritten + " bytes expanded to " + result.directory.absolutePath +
+                        ". DXVK is staged; prefix activation and runtime execution still require testing."
+                    statusText.text = spec.id.uppercase() + " VERIFIED AND EXTRACTED."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    rootFsInfoText.text = spec.id + " download/install failed: " +
+                        (error.message ?: error.javaClass.simpleName)
+                    statusText.text = "RUNTIME PACKAGE INSTALLATION FAILED."
                 }
             }
         }.start()
