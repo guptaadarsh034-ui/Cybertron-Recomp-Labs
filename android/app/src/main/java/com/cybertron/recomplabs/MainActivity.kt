@@ -167,17 +167,17 @@ class MainActivity : Activity() {
         rootFsInfoText = label(savedRootFsSummary(), 12f, muted)
         addGap(rootFsCard, rootFsInfoText, 0)
         val downloadRootFsButton = Button(this).apply {
-            text = "DOWNLOAD & INSTALL LINUX ROOTFS (~65 MB)"
+            this.text = "DOWNLOAD & INSTALL LINUX ROOTFS (~65 MB)"
             setOnClickListener { downloadAndInstallRootFs() }
         }
         addGap(rootFsCard, downloadRootFsButton, 8)
         val downloadBox64Button = Button(this).apply {
-            text = "DOWNLOAD & INSTALL BOX64 (~4.5 MB)"
+            this.text = "DOWNLOAD & INSTALL BOX64 (~4.5 MB)"
             setOnClickListener { downloadAndInstallBox64() }
         }
         addGap(rootFsCard, downloadBox64Button, 8)
         val wineCheckButton = Button(this).apply {
-            text = "RUN WINE VERSION SELF-CHECK"
+            this.text = "RUN WINE VERSION SELF-CHECK"
             setOnClickListener { runWineVersionCheck() }
         }
         addGap(rootFsCard, wineCheckButton, 8)
