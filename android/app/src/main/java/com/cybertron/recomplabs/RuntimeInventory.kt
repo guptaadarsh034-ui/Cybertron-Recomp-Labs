@@ -39,10 +39,22 @@ internal object RuntimeInventory {
             }
         }
 
-        return listOf(
-            check("proot", "Android PRoot execution engine",
+        val prootFiles = listOf("libproot.so", "libproot_loader.so", "libproot_loader32.so")
+            .map { File(context.applicationInfo.nativeLibraryDir, it) }
+        val prootComponent = if (prootFiles.all { it.isFile }) {
+            Component("proot", "Android PRoot execution engine",
                 "Runs ARM64 Linux userspace processes without root access.",
-                listOf("proot/proot")),
+                prootFiles.map { it.absolutePath }, State.PRESENT_UNVERIFIED,
+                "Bundled Android ARM64 PRoot and both loader files are present. Device-side ptrace and guest ELF execution still need a successful smoke test.")
+        } else {
+            Component("proot", "Android PRoot execution engine",
+                "Runs ARM64 Linux userspace processes without root access.",
+                prootFiles.map { it.absolutePath }, State.MISSING,
+                "PRoot executable or loader files are missing from the installed APK.")
+        }
+
+        return listOf(
+            prootComponent,
             check("rootfs", "Linux runtime filesystem",
                 "Provides the userspace environment used by the Windows compatibility stack.",
                 listOf("rootfs/usr", "rootfs/opt/wine")),
