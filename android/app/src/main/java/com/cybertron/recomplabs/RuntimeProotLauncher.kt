@@ -11,7 +11,11 @@ internal object RuntimeProotLauncher {
     fun runWineVersionCheck(context: Context): Result {
         val runtime = File(context.filesDir, "runtime")
         val root = File(runtime, "rootfs").canonicalFile
-        val proot = File(runtime, "proot/proot")
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
+        val proot = File(nativeDir, "libproot.so")
+        val loader = File(nativeDir, "libproot_loader.so")
+        val loader32 = File(nativeDir, "libproot_loader32.so")
+        val linker64 = File("/system/bin/linker64")
         val box64 = "/usr/local/bin/box64"
         val wine = "/opt/wine/bin/wine"
         require(root.isDirectory && File(root, "usr").isDirectory) {
