@@ -68,7 +68,7 @@ class TouchControlsActivity : Activity() {
    }
    keyboard.addView(r)
   }
-  val edit=EditText(this).apply { hint="Text-entry test (local only)"; setTextColor(pale); setHintTextColor(muted); singleLine=true }
+  val edit=EditText(this).apply { hint="Text-entry test (local only)"; setTextColor(pale); setHintTextColor(muted); isSingleLine=true }
   keyboard.addView(edit)
   keyboard.addView(Button(this).apply { text="LOG TEXT ENTRY"; setOnClickListener { emit("TEXT "+edit.text.toString()) } })
 
