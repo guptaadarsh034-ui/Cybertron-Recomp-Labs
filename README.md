@@ -121,6 +121,14 @@ The initial device used for development testing is an **Oppo F29 5G with Snapdra
 
 An eventual performance goal of approximately **18–22 FPS** is experimental and unverified. Any performance claim must include the device, runtime versions, graphics settings, resolution, temperature, and measured results.
 
+## Winlator source foundation
+
+The official [Winlator](https://github.com/brunodev85/winlator) source is tracked as a Git submodule at `vendor/winlator`, pinned to upstream commit `21fb449e9792825dfbaa220c307c0da7f18d074d`. GitHub Actions checks out this submodule and its nested submodules recursively.
+
+This is a source dependency reference and an integration starting point; it does **not** mean the Winlator application has already been merged into Cybertron Recomp Labs, that its launcher has been game-restricted, or that the existing APK uses Winlator's complete display/input/runtime stack. Those changes require a separate Android application integration and device testing. The intended product direction is a dedicated launcher/profile for the user's own Windows PC copy of Transformers: War for Cybertron, not a general-purpose Windows game launcher.
+
+Winlator is marked LGPL-2.1 upstream. Its nested submodules and bundled third-party components have their own licences and notices. Preserve the upstream history, notices, and applicable source/relinking obligations when modifying or distributing derived builds.
+
 ## GameHub Lite research
 
 A supplied GameHub Lite APK was inspected statically as an architectural reference. Its proprietary application code and libraries are not copied into this project. Compatibility components must be obtained from their own upstream projects, and their licences and redistribution conditions must be respected.

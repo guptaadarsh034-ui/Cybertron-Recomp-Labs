@@ -5,6 +5,8 @@ on:
     branches: [pc-compatibility]
     paths:
       - "android/**"
+      - "vendor/winlator"
+      - ".gitmodules"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
@@ -16,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
