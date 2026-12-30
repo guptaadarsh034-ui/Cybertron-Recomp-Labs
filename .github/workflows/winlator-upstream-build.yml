@@ -1,0 +1,87 @@
+name: Build upstream Winlator baseline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pc-compatibility]
+    paths:
+      - ".github/workflows/winlator-upstream-build.yml"
+      - ".gitmodules"
+      - "vendor/winlator"
+
+permissions:
+  contents: read
+
+jobs:
+  build-winlator:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Cybertron Recomp Labs and pinned Winlator submodules
+        uses: actions/checkout@v4
+        with:
+          ref: pc-compatibility
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install upstream Android SDK, NDK and CMake versions
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;24.0.8215888" \
+            "cmake;3.22.1"
+
+      - name: Verify pinned Winlator source and nested submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f vendor/winlator/app/gradlew
+          test -f vendor/winlator/app/settings.gradle
+          test -f vendor/winlator/app/app/build.gradle
+          test -f vendor/winlator/app/app/src/main/cpp/CMakeLists.txt
+          test -d vendor/winlator/app/app/src/main/cpp/winlator
+          test -d vendor/winlator/app/app/src/main/cpp/vortekrenderer
+          test -d vendor/winlator/app/app/src/main/cpp/gladiorenderer
+          echo "Winlator root commit:"
+          git -C vendor/winlator rev-parse HEAD
+          echo "Winlator app commit:"
+          git -C vendor/winlator/app rev-parse HEAD
+          echo "Nested source directories:"
+          find vendor/winlator/app/app/src/main/cpp -maxdepth 1 -mindepth 1 -type d -printf '%f\n' | sort
+
+      - name: Build unmodified upstream Winlator debug APK
+        working-directory: vendor/winlator/app
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "Built APK:"
+          ls -lh "$APK"
+          sha256sum "$APK"
+          mkdir -p dist
+          cp "$APK" dist/winlator-upstream-11.3-arm64-debug.apk
+
+      - name: Upload baseline APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: winlator-upstream-11.3-arm64-debug
+          path: dist/winlator-upstream-11.3-arm64-debug.apk
+          if-no-files-found: error
+          retention-days: 14
