@@ -29,13 +29,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install upstream Android SDK, NDK and CMake versions
+        shell: bash
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager \
+          set -euo pipefail
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
@@ -57,6 +61,8 @@ jobs:
           git -C vendor/winlator rev-parse HEAD
           echo "Winlator app commit:"
           git -C vendor/winlator/app rev-parse HEAD
+          echo "Gradle wrapper:"
+          grep '^distributionUrl=' vendor/winlator/app/gradle/wrapper/gradle-wrapper.properties
           echo "Nested source directories:"
           find vendor/winlator/app/app/src/main/cpp -maxdepth 1 -mindepth 1 -type d -printf '%f\n' | sort
 
