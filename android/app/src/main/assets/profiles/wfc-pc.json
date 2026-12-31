@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "profileId": "cybertron.wfc.pc",
+  "profileVersion": "0.1.0",
+  "displayName": "Transformers: War for Cybertron (PC)",
+  "scope": {
+    "gameId": "wfc-pc",
+    "platform": "windows-pc",
+    "onlySupportedTitle": true,
+    "installerImportAllowed": true,
+    "executableSelection": "user-selected-and-validated",
+    "executableName": null,
+    "executableNameStatus": "UNVERIFIED: confirm the retail PC executable filename against a legitimate installation before hard-coding it."
+  },
+  "runtime": {
+    "rootfs": {
+      "source": "Winlator app upstream assets",
+      "version": "pinned by upstream commit f8a211ce7fd776de9a2642b45d166016876eaa86"
+    },
+    "proot": {
+      "version": "26.10.08-a179d3e",
+      "source": "https://github.com/ahmed-alnassif/proot"
+    },
+    "box64": {
+      "version": "0.4.4",
+      "source": "https://github.com/ptitSeb/box64"
+    },
+    "wine": {
+      "version": "11.23",
+      "flavour": "WOW64",
+      "source": "https://github.com/Kron4ek/Wine-Builds"
+    },
+    "direct3d9": {
+      "renderer": "DXVK",
+      "version": "3.2",
+      "source": "https://github.com/doitsujin/dxvk"
+    },
+    "gpuDriver": {
+      "selection": "Android system Vulkan driver",
+      "fallback": null,
+      "note": "No third-party driver is selected until Adreno 710 compatibility is tested on the target device."
+    }
+  },
+  "container": {
+    "prefixId": "wfc-pc",
+    "prefixRelativePath": "prefixes/wfc-pc",
+    "wineArchitecture": "win64",
+    "createAutomatically": true,
+    "keepGameFilesOutsideApk": true
+  },
+  "graphics": {
+    "initialResolution": {
+      "width": 960,
+      "height": 540,
+      "status": "proposed-default"
+    },
+    "fpsLimit": {
+      "value": 30,
+      "status": "not-yet-wired-to-a-verified-upstream-container-setting"
+    },
+    "framePacing": {
+      "value": "runtime-default",
+      "status": "not-yet-exposed-by-this-app"
+    },
+    "shaderCache": {
+      "value": "prefix-private-cache",
+      "status": "path-to-be-verified-during-runtime-integration"
+    }
+  },
+  "safety": {
+    "noGameFilesBundled": true,
+    "noDRMBypass": true,
+    "noKeyGeneration": true,
+    "noDownloader": true,
+    "userMustSupplyLawfulGameCopy": true
+  },
+  "implementationStatus": "PROFILE_SPEC_ONLY: the current Android code does not yet load this profile, create the WFC prefix automatically, or launch the game's GUI."
+}
