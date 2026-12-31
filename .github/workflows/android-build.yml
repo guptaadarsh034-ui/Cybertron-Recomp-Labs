@@ -2,7 +2,7 @@ name: Android PC compatibility research build
 
 on:
   push:
-    branches: [pc-compatibility]
+    branches: [pc-compatibility, phase2-cybertron-emulator]
     paths:
       - "android/**"
       - "vendor/winlator"
