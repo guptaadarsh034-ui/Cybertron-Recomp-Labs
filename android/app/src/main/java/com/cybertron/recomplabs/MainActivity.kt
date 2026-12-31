@@ -389,8 +389,13 @@ class MainActivity : Activity() {
                 } finally { dxvkArchive.file.delete() }
 
                 runOnUiThread {
-                    rootFsInfoText.text = "All bundled runtime archives were verified and extracted. Run the Wine self-check next."
-                    statusText.text = "CORE RUNTIME PACKAGES INSTALLED. PRoot/Wine execution and graphics activation still require device verification."
+                    rootFsInfoText.text = "Runtime archives installed. Creating the dedicated WFC Wine prefix…"
+                }
+                val prefixResult = WfcPrefixProvisioner.create(this)
+                runOnUiThread {
+                    rootFsInfoText.text = "Bundled runtime installed. WFC Wine prefix: " + prefixResult.prefix.name +
+                        "\\n" + prefixResult.output
+                    statusText.text = "WFC PREFIX INITIALISED. PRoot/Box64/Wine execution, Windows display, input, audio and game launch still require verification."
                     runtimeInstallInProgress = false
                 }
             } catch (error: Exception) {
