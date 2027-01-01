@@ -45,7 +45,7 @@ This branch does not add PRoot. Older planning notes that describe PRoot as a bu
 ## Cybertron changes in the current build workflow
 
 - Android application ID: `com.cybertronrecomplabs.tfwfc`.
-- App version target: `1.1.6`, Android `versionCode 37`.
+- App version target: `1.1.7`, Android `versionCode 38`.
 - Minimum Android SDK: 29 (Android 10).
 - RootFS installation uses one archive extraction pass rather than first scanning the archive and then extracting it a second time.
 - The RootFS progress indicator is configured as indeterminate before the dialog is shown.
