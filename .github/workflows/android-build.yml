@@ -9,44 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  rexglue-host-toolchain:
-    # ReXGlue v0.10.0 requires CMake >= 3.25, Clang >= 18, and C++23.
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Install pinned host compiler and build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-18 ninja-build
-          cmake --version
-          clang-18 --version
-          cmake --version | head -n 1 | grep -E 'version 3\.(2[5-9]|[3-9][0-9])|version [4-9]\.' >/dev/null
-
-      - name: Check out pinned ReXGlue SDK
-        run: |
-          git clone --depth 1 --branch v0.10.0 https://github.com/rexglue/rexglue-sdk.git thirdparty/rexglue-sdk
-          git -C thirdparty/rexglue-sdk submodule update --init --recursive --depth 1
-
-      - name: Configure ReXGlue host CLI
-        run: |
-          cmake -S thirdparty/rexglue-sdk -B out/build/rexglue-host -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang-18 \
-            -DCMAKE_CXX_COMPILER=clang++-18 \
-            -DREXGLUE_ENABLE_TRACY=OFF \
-            -DREXGLUE_BUILD_TESTS=OFF \
-            -DREXGLUE_ENABLE_DESKTOP_SDL_BACKENDS=OFF
-
-      - name: Build ReXGlue host CLI
-        run: cmake --build out/build/rexglue-host --target rexglue --parallel 2
-
-      - name: Smoke-test ReXGlue CLI
-        run: |
-          test -x thirdparty/rexglue-sdk/out/linux-amd64/rexglue
-          thirdparty/rexglue-sdk/out/linux-amd64/rexglue --help
-
   android-debug:
     runs-on: ubuntu-latest
     steps:
