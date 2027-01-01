@@ -39,8 +39,26 @@ public final class WfcContainerBootstrapper {
 
     private static void createIfMissing(MainActivity activity) {
         ContainerManager manager = new ContainerManager(activity);
+        short adrenoModel = GPUHelper.getAdrenoModelId(activity);
+        // Conservative defaults: 6xx starts at 540p; 7xx/8xx starts at 720p.
+        // Turnip is selected only when an Adreno model is positively identified.
+        String screenSize = adrenoModel >= 700 ? "1280x720" : "960x540";
+        String graphicsDriver = adrenoModel >= 600
+                ? com.winlator.container.GraphicsDrivers.TURNIP + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER
+                : com.winlator.container.GraphicsDrivers.VORTEK + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER;
         for (Container existing : manager.getContainers()) {
             if ("1".equals(existing.getExtra(MARKER))) {
+                existing.setScreenSize(screenSize);
+                existing.setGraphicsDriver(graphicsDriver);
+                existing.setDXWrapper(Container.DEFAULT_DXWRAPPER);
+                existing.setEnvVars(Container.DEFAULT_ENV_VARS);
+                existing.putExtra("cybertronGpuModel", String.valueOf(adrenoModel));
+                existing.putExtra("cybertronResolution", screenSize);
+                existing.putExtra("cybertronGraphicsDriver", graphicsDriver);
+                existing.putExtra("cybertronProfile", adrenoModel >= 800 ? "snapdragon-8-high" :
+                        adrenoModel >= 700 ? "snapdragon-7-balanced" :
+                        adrenoModel >= 600 ? "snapdragon-6-compatibility" : "generic-vulkan-safe");
+                existing.saveData();
                 manager.activateContainer(existing);
                 return;
             }
@@ -48,13 +66,6 @@ public final class WfcContainerBootstrapper {
         try {
             JSONObject data = new JSONObject();
             data.put("name", "Cybertron WFC");
-            short adrenoModel = GPUHelper.getAdrenoModelId(activity);
-            // Conservative defaults: 6xx starts at 540p; 7xx/8xx starts at 720p.
-            // Turnip is selected only when an Adreno model is positively identified.
-            String screenSize = adrenoModel >= 700 ? "1280x720" : "960x540";
-            String graphicsDriver = adrenoModel >= 600
-                    ? com.winlator.container.GraphicsDrivers.TURNIP + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER
-                    : com.winlator.container.GraphicsDrivers.VORTEK + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER;
             data.put("screenSize", screenSize);
             data.put("envVars", Container.DEFAULT_ENV_VARS);
             data.put("graphicsDriver", graphicsDriver);
