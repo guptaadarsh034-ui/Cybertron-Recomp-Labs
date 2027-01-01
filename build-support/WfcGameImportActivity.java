@@ -12,7 +12,9 @@ import android.widget.Toast;
 
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
-import com.winlator.container.ShortcutCreator;
+import com.winlator.core.WineUtils;
+import com.winlator.win32.MSLink;
+import com.winlator.xenvironment.RootFS;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -193,16 +195,54 @@ public final class WfcGameImportActivity extends Activity {
     }
 
     private void createShortcut(ContainerManager manager, Container container, File executable) {
-        ShortcutCreator.CreateResult result = ShortcutCreator.create(container, executable, null);
-        if (result == ShortcutCreator.CreateResult.FAILED) {
-            Toast.makeText(this, "Could not create a Winlator shortcut for this executable.", Toast.LENGTH_LONG).show();
+        String dosPath = WineUtils.unixToDOSPath(executable.getPath(), container);
+        if (dosPath == null || !dosPath.matches("^[A-Za-z]:\\\\.+")) {
+            Toast.makeText(this, "Could not map the imported executable into the WFC container.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        File desktopDir = new File(container.getUserDir(), "Desktop");
+        if (!desktopDir.isDirectory() && !desktopDir.mkdirs()) {
+            Toast.makeText(this, "Could not create the WFC game shortcut folder.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        String shortcutName = "Transformers War for Cybertron";
+        File desktopFile = new File(desktopDir, shortcutName + ".desktop");
+        File linkFile = new File(desktopDir, shortcutName + ".lnk");
+        if (desktopFile.exists()) desktopFile.delete();
+        MSLink.LinkInfo link = new MSLink.LinkInfo();
+        link.targetPath = dosPath;
+        link.iconLocation = dosPath;
+        link.fileSize = (int)Math.min(executable.length(), Integer.MAX_VALUE);
+        link.isDirectory = false;
+        if (!MSLink.createFile(link, linkFile)) {
+            Toast.makeText(this, "Could not create the Windows shortcut link.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < dosPath.length(); i++) {
+            char ch = dosPath.charAt(i);
+            if (ch == '\\\\') escaped.append("\\\\\\\\\\\\\\\\");
+            else if (ch == ' ' && (i == 0 || dosPath.charAt(i - 1) != '\\\\')) escaped.append("\\\\ ");
+            else escaped.append(ch);
+        }
+        String entry = "[Desktop Entry]\\n" +
+            "Name=" + shortcutName + "\\n" +
+            "Exec=env WINEPREFIX=\\\"" + RootFS.WINEPREFIX + "\\\" wine " + escaped + "\\n" +
+            "Type=Application\\nStartupNotify=true\\n" +
+            "StartupWMClass=" + executable.getName().toLowerCase(java.util.Locale.ROOT) + "\\n";
+        try (FileOutputStream output = new FileOutputStream(desktopFile)) {
+            output.write(entry.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception error) {
+            linkFile.delete();
+            Toast.makeText(this, "Could not write the WFC launch shortcut: " + error.getMessage(), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
         manager.activateContainer(container);
-        Toast.makeText(this, result == ShortcutCreator.CreateResult.ALREADY_EXISTS
-            ? "WFC shortcut already exists. Open it from the game screen."
-            : "WFC shortcut created. Open it from the game screen.", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "WFC game shortcut created. Open it from the game screen.", Toast.LENGTH_LONG).show();
         Intent home = new Intent(this, MainActivity.class);
         home.putExtra("selected_menu_item_id", R.id.menu_item_shortcuts);
         home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
