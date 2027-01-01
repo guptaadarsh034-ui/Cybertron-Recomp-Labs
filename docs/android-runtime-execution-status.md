@@ -1,44 +1,79 @@
-# Android runtime execution status\n\n## v0.22.0 diagnostic improvement\n\nThe launcher now exposes a three-stage, device-side smoke test: (1) execute `uname -m` inside the PRoot Linux guest, (2) execute the ARM64 Box64 binary and read its version, and (3) run Wine `--version` through Box64. Each stage has a 45-second timeout, bounded output capture, and a distinct failure stage. A successful result proves only these three command-line checks; it does not prove 32-bit Windows PE execution, GUI display, DXVK, audio, input, or game compatibility. This code still requires a real-device run before any stage can be marked verified.\n
+# Android runtime execution status
 
-This document distinguishes packaged components, installed components, and device-verified execution. A successful Gradle build does not prove that Windows programs run on a phone.
+This document describes the current `cybertron-wfc-remake` branch. It separates source and APK packaging from behaviour verified on a real Android device.
 
-## Bundled in the v0.21.0 APK build
+## Pinned upstream source
 
-The Android build workflow downloads these immutable, pinned archives and embeds them under `assets/runtime/` before Gradle packaging:
+The build uses the Winlator source tree and its nested submodules at these exact revisions:
 
-- ARM64 Linux root filesystem from the pinned Winlator source commit (65,254,618 bytes; Git blob SHA-1 checked).
-- Box64 0.4.4 ARM64 overlay from the same pinned source commit (4,540,371 bytes; Git blob SHA-1 checked), plus its default `/etc/config.box64rc` configuration (2,893 bytes; Git blob SHA-1 checked).
-- Winlator rootfs patches overlay (4,174,031 bytes; Git blob SHA-1 checked), applied to the installed Linux rootfs.
-- Wine WOW64 11.23 package (98,499,932 bytes; SHA-256 checked).
-- DXVK 3.2 package (18,662,088 bytes; SHA-256 checked).
-- Android ARM64 PRoot executable and its loader files are packaged in `lib/arm64-v8a/`.
+- Winlator: `21fb449e9792825dfbaa220c307c0da7f18d074d`
+- Winlator Android app: `d8a1a25084afa1530e76cf2739b8aa730624b7f3`
+- Gladio: `95b09faae04ffa23c604c25f1754550cf8155177`
+- Vortek: `4e0d790ef8afee4766b40e194bc82d2505d5ea0f`
 
-The four primary runtime archives total 186,957,009 bytes before the rootfs-patches overlay (4,174,031 bytes), Box64 configuration (2,893 bytes), APK/DEX and native-library overhead. The build workflow verifies that all four assets are present and that the final APK is below 300 MiB. The app copies each embedded archive to cache, verifies its pinned size and digest, and passes it to the existing safe extractors. The archive cache copy is deleted after extraction.
+The GitHub Actions workflow checks these revisions before applying the Cybertron changes.
 
-## What is not proven by packaging
+## Runtime assets present in the pinned application source
 
-- PRoot must still pass a device-side ptrace and guest ELF smoke test on the target Android kernel.
-- Box64 → Wine WOW64 must pass the on-device `wine --version` self-check.
-- A 32-bit x86 PE test program must run successfully before the WOW64 layer is marked usable.
-- DXVK DLLs are extracted but are not yet deployed/activated in a Wine prefix, and a Direct3D 9/Vulkan smoke test has not passed.
-- Wine prefix creation and PhysX installer execution are not yet implemented/verified.
-- A persistent guest display server and window lifecycle for Wine applications are not yet integrated.
-- Windows guest audio output and Android touch/controller input bridges are not yet integrated.
-- A complete Windows PE launcher with process lifecycle, exit status and log capture is not yet verified.
-- Transformers: War for Cybertron launch, rendering, audio, input and gameplay are not verified.
+The upstream application source includes these runtime assets:
 
-## Architecture constraints
+- `assets/rootfs.tzst` — Linux root filesystem.
+- `assets/rootfs_patches.tzst` — upstream RootFS patch archive.
+- `assets/box64/box64-0.4.4.tzst` and `assets/box64/default.box64rc` — ARM64 Box64 payload and configuration.
+- `assets/dxwrapper/dxvk-2.4.1.tzst` — DXVK archive.
+- `assets/wincomponents/direct3d.tzst` and other Windows component archives.
+- `assets/pulseaudio.tzst` — PulseAudio runtime archive.
+- Additional upstream graphics-driver and input-control assets.
 
-PRoot provides a rootless Linux userspace on the Android host kernel; it is not a separate Linux kernel or virtual machine. Box64 translates x86-64 Linux ELF programs. Wine supplies Windows API compatibility. Wine WOW64 is intended to support 32-bit Windows PE applications without a separate 32-bit Linux userspace. DXVK translates Direct3D calls to Vulkan. Each layer must work before the next can be validated.
+The build workflow checks for the principal RootFS, Box64, DXVK, Direct3D component, and PulseAudio payloads in the generated APK. Presence in the APK proves packaging only; it does not prove that an asset was installed or executed successfully.
 
-Wine setup programs with a graphical interface also require a working guest display server. PhysX installers must be run by the user and any licence terms must be accepted by the user; the app must not silently accept agreements.
+## Actual process-launch architecture
 
-## Third-party licensing and source notices
+The pinned Winlator source does **not** use a separate PRoot executable in this integration.
 
-- The Winlator application source is distributed under LGPL-2.1; the embedded rootfs and Box64 archives are copied unchanged from the pinned upstream commit. Individual packages inside the rootfs retain their own notices and licences.
-- Wine is LGPL-2.1-or-later. The Wine build repository's scripts and build metadata are MIT-licensed; that MIT licence does not replace Wine's licence. Preserve the licence and source/notices included in the archive.
-- DXVK is distributed under the zlib/libpng licence; preserve its notice.
-- PRoot is distributed under AGPL-3.0. The exact Android ARM64 release used by the build is `ahmed-alnassif/proot` tag `v26.10.08-a179d3e`. The project must make the corresponding source and licence available with redistributed APKs.
-- Box64 has its own upstream licence and notices; preserve the upstream notices accompanying the project.
+The source-level launch path is:
 
-This is a technical inventory, not a legal opinion. Before publishing APKs broadly, verify that all notices and corresponding-source obligations for the exact binary packages are satisfied.
+1. `RootFSInstaller` extracts the RootFS into app-private storage.
+2. `GuestProgramLauncherComponent` builds the guest environment and launches the RootFS's ARM64 `/usr/local/bin/box64`.
+3. `ProcessHelper` uses Android `ProcessBuilder` to start that executable with the RootFS library paths and environment variables.
+4. Box64 translates x86-64 Linux programs, including the Wine runtime.
+5. Wine provides Windows API compatibility. Wine WOW64 is intended to support 32-bit Windows applications.
+6. DXVK can translate Direct3D calls to Vulkan when it is installed and activated in the Wine environment.
+
+This branch does not add PRoot. Older planning notes that describe PRoot as a bundled or required component are not accurate for this pinned Winlator source integration.
+
+## Cybertron changes in the current build workflow
+
+- Android application ID: `com.cybertronrecomplabs.tfwfc`.
+- App version target: `1.1.6`, Android `versionCode 37`.
+- Minimum Android SDK: 29 (Android 10).
+- RootFS installation uses one archive extraction pass rather than first scanning the archive and then extracting it a second time.
+- The RootFS progress indicator is configured as indeterminate before the dialog is shown.
+- RootFS installation errors are logged, and the progress dialog is closed in a `finally` block.
+- A Java crash logger writes app-private diagnostic records.
+- The FileProvider authority in the manifest and the Java caller are both changed to the Cybertron application ID.
+- The inherited navigation hides Shortcuts and About and routes normal startup to Containers.
+
+The last item is a WFC-first navigation adjustment, **not** a completed WFC-only game launcher. The current app still inherits Winlator's general container/runtime interface. A dedicated WFC game-folder importer and executable-launch flow remain unfinished.
+
+## Not yet verified on a real device
+
+- RootFS installation completes reliably on the target OPPO F29 5G.
+- The ARM64 Box64 process starts successfully with the installed RootFS libraries.
+- Wine starts and reports its version through Box64.
+- A harmless 32-bit x86 Windows PE test application runs successfully.
+- Wine prefix creation and the required 32-bit Windows execution path work.
+- DXVK is deployed and activated in a Wine prefix and a Direct3D 9 test renders through Vulkan.
+- A persistent guest display/window lifecycle works.
+- Windows guest audio reaches Android output correctly.
+- Touch, virtual mouse/keyboard, and gamepad input work in an actual Windows program.
+- Transformers: War for Cybertron launches, renders, produces audio, accepts input, or reaches gameplay.
+- Thermal monitoring and automatic game shutdown are implemented and verified.
+
+A successful APK build proves that the Android package compiled and passed the workflow's packaging checks. It does not prove Wine, Windows applications, or the game work on a phone.
+
+## Licensing and redistribution notes
+
+The Winlator application source and each bundled runtime component have their own licences and notices. Preserve the upstream notices and satisfy the applicable source and redistribution obligations for the exact components included in a release. The current pinned source integration does not include a separate PRoot executable, so a PRoot-specific binary or AGPL source-offer claim must not be attached to this build unless that component is added in a future revision.
+
+This is a technical inventory, not legal advice. Review the exact release contents and their notices before distributing an APK.
