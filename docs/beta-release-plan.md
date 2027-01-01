@@ -1,10 +1,11 @@
 # Beta and Stable Release Plan
 
-**Planning date:** 2026-12-04  
-**Beta target:** 2026-12-25  
+**Planning date:** 2027-01-01  
+**Original beta target:** 2026-12-25 — not achieved  
+**Revised beta target:** To be set after on-device runtime validation  
 **Stable release target:** April 2027 (or later in 2027 if validation requires it)
 
-These are targets, not guarantees. The beta target is a testable launcher and compatibility-runtime setup milestone. Neither date promises that Transformers: War for Cybertron will boot or be playable; those claims require real-device testing.
+The original beta target has passed without a validated beta release. A revised beta date will be set only after the RootFS, Box64, Wine, and basic Windows test-app path have passed on a real device. The stable target is also conditional. Neither date promises that Transformers: War for Cybertron will boot or be playable; those claims require real-device testing.
 
 ## Beta scope (target: 2026-12-25)
 
