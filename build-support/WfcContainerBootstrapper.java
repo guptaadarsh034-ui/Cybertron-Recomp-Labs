@@ -5,6 +5,7 @@ import android.os.Looper;
 
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
+import com.winlator.box64.Box64Preset;
 import com.winlator.core.AppUtils;
 import com.winlator.core.GPUHelper;
 import com.winlator.xenvironment.RootFS;
@@ -42,16 +43,15 @@ public final class WfcContainerBootstrapper {
         short adrenoModel = GPUHelper.getAdrenoModelId(activity);
         // Conservative defaults: 6xx starts at 540p; 7xx/8xx starts at 720p.
         // Turnip is selected only when an Adreno model is positively identified.
-        String screenSize = adrenoModel >= 700 ? "1280x720" : "960x540";
-        String graphicsDriver = adrenoModel >= 600
-                ? com.winlator.container.GraphicsDrivers.TURNIP + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER
-                : com.winlator.container.GraphicsDrivers.VORTEK + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER;
+        String screenSize = "960x540";
+        String graphicsDriver = com.winlator.container.GraphicsDrivers.getDefaultDriver(activity);
         for (Container existing : manager.getContainers()) {
             if ("1".equals(existing.getExtra(MARKER))) {
                 existing.setScreenSize(screenSize);
                 existing.setGraphicsDriver(graphicsDriver);
                 existing.setDXWrapper(Container.DEFAULT_DXWRAPPER);
                 existing.setEnvVars(Container.DEFAULT_ENV_VARS);
+                existing.setBox64Preset(Box64Preset.INTERMEDIATE);
                 existing.putExtra("cybertronGpuModel", String.valueOf(adrenoModel));
                 existing.putExtra("cybertronResolution", screenSize);
                 existing.putExtra("cybertronGraphicsDriver", graphicsDriver);
@@ -72,6 +72,7 @@ public final class WfcContainerBootstrapper {
             data.put("dxwrapper", Container.DEFAULT_DXWRAPPER);
             data.put("wincomponents", Container.DEFAULT_WINCOMPONENTS);
             data.put("audioDriver", Container.DEFAULT_AUDIO_DRIVER);
+            data.put("box64Preset", Box64Preset.INTERMEDIATE);
             data.put("startupSelection", Container.STARTUP_SELECTION_ESSENTIAL);
             JSONObject profile = new JSONObject();
             profile.put(MARKER, "1");
