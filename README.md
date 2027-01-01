@@ -16,7 +16,7 @@ The project is experimental. It is **not an Xbox 360 emulator, not a completed n
 | Project | Cybertron Recomp Labs |
 | Target platform | Android ARM64 |
 | Game edition under investigation | Transformers: War for Cybertron — Windows PC |
-| Main development branch | `pc-compatibility` |
+| Main development branch | `cybertron-wfc-remake` |
 | Android test target | Snapdragon 6 Gen 1 class device |
 | Development status | Experimental; not game-playable verified |
 | Game files | Supplied and imported by the user; not distributed here |
@@ -30,12 +30,13 @@ User's own Windows PC game files
               |
       Android launcher / importer
               |
-       Linux userspace (PRoot)
+       App-private Winlator RootFS
               |
-       Wine Windows API layer
+      Android ProcessBuilder
               |
-      Box64 x86-64 translation
-       + Wine WOW64 support
+       ARM64 Box64 launcher
+              |
+       Wine + Wine WOW64
               |
    DXVK: Direct3D 9 -> Vulkan
               |
@@ -49,14 +50,13 @@ Each layer has to work before the next can be considered validated. In particula
 The current runtime packaging work includes pinned upstream packages for:
 
 - **Linux root filesystem** — userspace files used by the runtime.
-- **PRoot** — rootless Linux userspace execution on Android.
 - **Box64** — x86-64 Linux application translation for ARM64.
 - **Wine WOW64** — Windows API compatibility, intended to support 32-bit Windows applications.
 - **DXVK** — Direct3D-to-Vulkan translation components.
 
 The app includes code to verify and extract the bundled packages. The following are **not yet confirmed by packaging alone**:
 
-- PRoot execution and guest Linux process startup on the target phone.
+- Android ProcessBuilder launching the bundled ARM64 Box64 binary with the app-private RootFS and its library paths on the target phone.
 - Box64 and Wine startup, including the `wine --version` check.
 - Execution of a 32-bit x86 Windows test application.
 - DXVK deployment into a Wine prefix and a successful Direct3D 9/Vulkan test.
@@ -84,11 +84,11 @@ See [Android Runtime Execution Status](docs/android-runtime-execution-status.md)
 
 At this stage, the repository is primarily for development and testing. A successful APK build means the Android application compiled; it does **not** mean the Windows runtime or game works.
 
-1. Open the repository's **Actions** tab and check the latest Android build for the `pc-compatibility` branch.
+1. Open the repository's **Actions** tab and check the latest Android build for the `cybertron-wfc-remake` branch.
 2. Download an APK only from a successful workflow artifact or a clearly identified project release.
 3. Install it on a compatible ARM64 Android device. The Snapdragon 6 Gen 1 is a development test target, not a confirmed supported device.
 4. Open the app and use its runtime installation controls, if available in that build.
-5. Run the diagnostic checks and record the exact result. Do not treat a component as working just because it appears as installed.
+5. Record whether RootFS installation completes and whether the app opens its Containers screen. The current branch does not yet include a verified end-to-end Windows test-app diagnostic.
 6. Import only your own legally obtained Windows PC game files if and when the game-import and launch flow is available in that build.
 
 Do not expect the game to launch until the Windows test-app, graphics, display, audio, and input validation steps have passed.
@@ -100,7 +100,7 @@ Do not expect the game to launch until the Windows test-app, graphics, display, 
 | Separate PC compatibility work from Xbox research | Complete |
 | Android launcher and diagnostic shell | Implemented |
 | Package pinned runtime archives and extraction support | Implemented in the runtime packaging work |
-| Verify PRoot and guest Linux execution on-device | Pending |
+| Verify Box64 process launch and RootFS library loading on-device | Pending |
 | Verify Box64 + Wine WOW64 startup | Pending |
 | Run a 32-bit x86 Windows test application | Pending |
 | Activate and test DXVK / Direct3D 9 | Pending |
@@ -153,7 +153,7 @@ This README describes the project's research direction and current implementatio
 
 ## Repository structure
 
-- `android/` — Android launcher and runtime integration.
+- `vendor/winlator/` — pinned upstream Winlator source and nested application/runtime code.
 - `.github/workflows/` — automated Android build and artifact validation.
 - `docs/` — architecture notes, runtime status, audits, roadmap, and release planning.
 
