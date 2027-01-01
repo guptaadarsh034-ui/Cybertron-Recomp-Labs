@@ -224,15 +224,15 @@ public final class WfcGameImportActivity extends Activity {
         StringBuilder escaped = new StringBuilder();
         for (int i = 0; i < dosPath.length(); i++) {
             char ch = dosPath.charAt(i);
-            if (ch == '\\\\') escaped.append("\\\\\\\\\\\\\\\\");
-            else if (ch == ' ' && (i == 0 || dosPath.charAt(i - 1) != '\\\\')) escaped.append("\\\\ ");
+            if (ch == '\\') escaped.append("\\\\\\\\");
+            else if (ch == ' ' && (i == 0 || dosPath.charAt(i - 1) != '\\')) escaped.append("\\\\ ");
             else escaped.append(ch);
         }
-        String entry = "[Desktop Entry]\\n" +
-            "Name=" + shortcutName + "\\n" +
-            "Exec=env WINEPREFIX=\\\"" + RootFS.WINEPREFIX + "\\\" wine " + escaped + "\\n" +
-            "Type=Application\\nStartupNotify=true\\n" +
-            "StartupWMClass=" + executable.getName().toLowerCase(java.util.Locale.ROOT) + "\\n";
+        String entry = "[Desktop Entry]\n" +
+            "Name=" + shortcutName + "\n" +
+            "Exec=env WINEPREFIX=\"" + RootFS.WINEPREFIX + "\" wine " + escaped + "\n" +
+            "Type=Application\nStartupNotify=true\n" +
+            "StartupWMClass=" + executable.getName().toLowerCase(java.util.Locale.ROOT) + "\n";
         try (FileOutputStream output = new FileOutputStream(desktopFile)) {
             output.write(entry.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (Exception error) {
