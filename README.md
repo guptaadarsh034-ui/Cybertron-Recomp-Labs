@@ -7,7 +7,7 @@ Cybertron Recomp Labs is an independent Android ARM64 compatibility research pro
 The project is experimental. It is **not an Xbox 360 emulator, not a completed native recompilation, and not currently a verified playable Android port**.
 
 > [!IMPORTANT]
-> **Current status: experimental runtime integration.** The repository contains an Android launcher, pinned upstream runtime assets, RootFS installation code, and startup/crash logging. Packaging those components does not prove that they execute correctly on a phone. Wine startup, 32-bit Windows application execution, Direct3D rendering, and the game itself still require real-device verification.
+> **Current status: experimental runtime integration.** The repository contains an Android launcher, pinned upstream runtime assets, RootFS installation code, and startup plus uncaught-Java-exception logging. Packaging those components does not prove that they execute correctly on a phone. Wine startup, 32-bit Windows application execution, Direct3D rendering, and the game itself still require real-device verification.
 
 ## Project at a glance
 
@@ -98,7 +98,7 @@ Do not expect the game to launch until the Windows test-app, graphics, display, 
 | Milestone | Status |
 |---|---|
 | Separate PC compatibility work from Xbox research | Complete |
-| Android launcher shell and startup/crash logging | Implemented |
+| Android launcher shell and Java startup/crash logging | Implemented |
 | Package pinned runtime archives and extraction support | Implemented in the runtime packaging work |
 | Verify Box64 process launch and RootFS library loading on-device | Pending |
 | Verify Box64 + Wine WOW64 startup | Pending |
