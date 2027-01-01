@@ -136,6 +136,7 @@ jobs:
           assert marker in main_source
           main_source = main_source.replace(marker, marker + "\n        CrashLogger.install(this);\n        CrashLogger.event(this, 'MainActivity.onCreate entered');", 1)
           main.write_text(main_source)
+          s = main_source
           boot = app / "src/main/java/com/winlator/WfcContainerBootstrapper.java"
           boot.parent.mkdir(parents=True, exist_ok=True)
           shutil.copyfile("build-support/WfcContainerBootstrapper.java", boot)
