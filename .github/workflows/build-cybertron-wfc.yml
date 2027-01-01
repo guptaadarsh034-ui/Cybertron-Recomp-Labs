@@ -51,8 +51,10 @@ jobs:
           test -d vendor/winlator/app/app/src/main/cpp/winlator
           test -d vendor/winlator/app/app/src/main/cpp/vortekrenderer
           test -d vendor/winlator/app/app/src/main/cpp/gladiorenderer
-          git -C vendor/winlator rev-parse HEAD
-          git -C vendor/winlator/app rev-parse HEAD
+          test "$(git -C vendor/winlator rev-parse HEAD)" = "21fb449e9792825dfbaa220c307c0da7f18d074d"
+          test "$(git -C vendor/winlator/app rev-parse HEAD)" = "d8a1a25084afa1530e76cf2739b8aa730624b7f3"
+          test "$(git -C vendor/winlator/gladio rev-parse HEAD)" = "95b09faae04ffa23c604c25f1754550cf8155177"
+          test "$(git -C vendor/winlator/vortek rev-parse HEAD)" = "4e0d790ef8afee4766b40e194bc82d2505d5ea0f"
 
       - name: Apply Cybertron app identity and WFC-first startup
         shell: bash
