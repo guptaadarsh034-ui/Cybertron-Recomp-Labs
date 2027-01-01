@@ -123,7 +123,7 @@ jobs:
           s = main.read_text()
           old = 'preferences.getBoolean("show_shortcuts_first", false)'
           assert old in s, "Expected upstream startup preference not found"
-          s = s.replace(old, 'preferences.getBoolean("show_shortcuts_first", true)', 1)
+          s = s.replace(old, 'preferences.getBoolean("show_shortcuts_first", false)', 1)
           # Hide general-purpose navigation destinations in the branded build.
           marker = 'navigationView.setNavigationItemSelectedListener(this);'
           assert marker in s
@@ -140,19 +140,8 @@ jobs:
           main_source = main_source.replace(marker, marker + "\n        CrashLogger.install(this);\n        CrashLogger.event(this, \"MainActivity.onCreate entered\");", 1)
           main.write_text(main_source)
           s = main_source
-          # RootFS is deliberately not bundled or installed in the default APK.
-          # Remove upstream first-run installer calls so launch never extracts a Linux image.
-          main = app / "src/main/java/com/winlator/MainActivity.java"
-          main_source = main.read_text()
-          main_source = main_source.replace("if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);", "if (!requestAppPermissions()) { /* RootFS auto-install disabled */ }")
-          main_source = main_source.replace("RootFSInstaller.installIfNeeded(this);", "/* RootFS auto-install disabled in the lightweight Cybertron build. */")
-          main.write_text(main_source)
-          # Remove bundled RootFS and container-pattern payloads from Android assets.
-          for asset_root in (app / "src/main/assets", app / "src/debug/assets", app / "src/release/assets"):
-              if asset_root.exists():
-                  for candidate in asset_root.rglob("*"):
-                      if candidate.is_file() and ("rootfs" in candidate.name.lower() or candidate.name.lower() == "container_pattern.tzst"):
-                          candidate.unlink()
+          # Keep the upstream RootFS payload and first-run installer intact.
+          # This restores the real Installing System Files flow required before containers can run.
           # Detect Adreno 710 and newer models accurately.
           gpu = app / "src/main/java/com/winlator/core/GPUHelper.java"
           s = gpu.read_text()
@@ -180,7 +169,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
           unzip -l "$APK" | grep -E 'assets/box64/box64-.*tzst'
-          if unzip -l "$APK" | grep -qiE 'assets/[^ ]*rootfs[^ ]*'; then echo "Unexpected RootFS payload in APK" >&2; exit 1; fi
+          unzip -l "$APK" | grep -qiE 'assets/[^ ]*rootfs[^ ]*' || { echo "Required RootFS payload missing from APK" >&2; exit 1; }
           mkdir -p dist
           cp "$APK" dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
           sha256sum dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
