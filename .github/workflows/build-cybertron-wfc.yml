@@ -157,6 +157,18 @@ jobs:
           # The upstream getContentLength() performs a full archive scan before extraction,
           # making first-run startup unnecessarily slow. Use one extraction pass and an
           # indeterminate indicator; always close the dialog and persist diagnostics.
+          progress_dialog = app / "src/main/java/com/winlator/core/DownloadProgressDialog.java"
+          dialog_source = progress_dialog.read_text()
+          marker = "    public void setProgress(int progress) {"
+          assert marker in dialog_source, "Expected DownloadProgressDialog.setProgress not found"
+          indeterminate_method = """    public void setIndeterminate(boolean indeterminate) {
+                  if (dialog == null) return;
+                  ((CircularProgressIndicator)dialog.findViewById(R.id.CircularProgressIndicator)).setIndeterminate(indeterminate);
+              }
+
+          """
+          dialog_source = dialog_source.replace(marker, indeterminate_method + marker, 1)
+          progress_dialog.write_text(dialog_source)
           installer = app / "src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           source = installer.read_text()
           source = source.replace("import com.winlator.MainActivity;", "import com.winlator.MainActivity;" + chr(10) + "import com.winlator.CrashLogger;", 1)
@@ -171,6 +183,7 @@ jobs:
 
               final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
               dialog.show(R.string.installing_system_files);
+              dialog.setIndeterminate(true);
               Thread installer = new Thread(() -> {
                   try {
                       CrashLogger.event(activity, "RootFS installation started");
