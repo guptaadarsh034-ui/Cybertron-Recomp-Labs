@@ -98,7 +98,16 @@ jobs:
           # Ensure the prebuilt container is created only after upstream RootFS setup starts.
           marker = 'if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);'
           assert marker in s
-          s = s.replace(marker, marker + '\\n            WfcContainerBootstrapper.ensure(this);', 1)
+          s = s.replace(marker, marker + '\n            WfcContainerBootstrapper.ensure(this);', 1)
+          # Start the same readiness check after Android grants storage permission.
+          permission_marker = '''                RootFSInstaller.installIfNeeded(this);
+            }
+            else finish();'''
+          assert permission_marker in s
+          s = s.replace(permission_marker, '''                RootFSInstaller.installIfNeeded(this);
+                WfcContainerBootstrapper.ensure(this);
+            }
+            else finish();''', 1)
           main.write_text(s)
           # Reject all non-WFC shortcuts from the visible launcher and launch path.
           shortcuts = app / "src/main/java/com/winlator/ShortcutsFragment.java"
