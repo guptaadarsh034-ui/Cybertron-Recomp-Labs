@@ -163,6 +163,9 @@ jobs:
           # Prevent duplicate first-run RootFS extraction jobs from racing each other.
           installer = app / "src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           installer_source = installer.read_text()
+          package_marker = "package com.winlator.xenvironment;\n"
+          assert package_marker in installer_source
+          installer_source = installer_source.replace(package_marker, package_marker + "\nimport com.winlator.CrashLogger;\n", 1)
           marker = "public abstract class RootFSInstaller {"
           assert marker in installer_source
           installer_source = installer_source.replace(marker, marker + "\n    private static final java.util.concurrent.atomic.AtomicBoolean CYBERTRON_INSTALLING = new java.util.concurrent.atomic.AtomicBoolean(false);", 1)
