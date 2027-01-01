@@ -159,55 +159,55 @@ jobs:
           # indeterminate indicator; always close the dialog and persist diagnostics.
           installer = app / "src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           source = installer.read_text()
-          source = source.replace("import com.winlator.MainActivity;", "import com.winlator.MainActivity;\\nimport com.winlator.CrashLogger;", 1)
+          source = source.replace("import com.winlator.MainActivity;", "import com.winlator.MainActivity;" + chr(10) + "import com.winlator.CrashLogger;", 1)
           start = source.index("    public static void install(final MainActivity activity) {")
-          end = source.index("\\n    public static void installIfNeeded", start)
+          end = source.index(chr(10) + "    public static void installIfNeeded", start)
           replacement = """    public static void install(final MainActivity activity) {
-          AppUtils.keepScreenOn(activity);
-          RootFS rootFS = RootFS.find(activity);
-          final File rootDir = rootFS.getRootDir();
+              AppUtils.keepScreenOn(activity);
+              RootFS rootFS = RootFS.find(activity);
+              final File rootDir = rootFS.getRootDir();
 
-          SettingsFragment.resetPreferenceVersions(activity);
+              SettingsFragment.resetPreferenceVersions(activity);
 
-          final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
-          dialog.show(R.string.installing_system_files);
-          Thread installer = new Thread(() -> {
-              try {
-                  CrashLogger.event(activity, "RootFS installation started");
-                  clearRootDir(rootDir);
-                  boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, FILENAME, rootDir);
-                  if (success) {
-                      rootFS.createRFSVersionFile(LATEST_VERSION);
-                      resetContainerRFSVersions(activity);
-                      CrashLogger.event(activity, "RootFS installation completed");
+              final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
+              dialog.show(R.string.installing_system_files);
+              Thread installer = new Thread(() -> {
+                  try {
+                      CrashLogger.event(activity, "RootFS installation started");
+                      clearRootDir(rootDir);
+                      boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, FILENAME, rootDir);
+                      if (success) {
+                          rootFS.createRFSVersionFile(LATEST_VERSION);
+                          resetContainerRFSVersions(activity);
+                          CrashLogger.event(activity, "RootFS installation completed");
+                      }
+                      else {
+                          CrashLogger.event(activity, "RootFS extraction returned false");
+                          AppUtils.showToast(activity, R.string.unable_to_install_system_files);
+                      }
                   }
-                  else {
-                      CrashLogger.event(activity, "RootFS extraction returned false");
+                  catch (Throwable error) {
+                      CrashLogger.record(activity, "RootFS installation failed", error);
                       AppUtils.showToast(activity, R.string.unable_to_install_system_files);
                   }
-              }
-              catch (Throwable error) {
-                  CrashLogger.record(activity, "RootFS installation failed", error);
-                  AppUtils.showToast(activity, R.string.unable_to_install_system_files);
-              }
-              finally {
-                  dialog.closeOnUiThread();
-              }
-          }, "Cybertron-RootFS-Install");
-          installer.start();
-      }
+                  finally {
+                      dialog.closeOnUiThread();
+                  }
+              }, "Cybertron-RootFS-Install");
+              installer.start();
+          }
           """
           source = source[:start] + replacement + source[end:]
-          source = source.replace("import java.util.concurrent.atomic.AtomicLong;\\n", "", 1)
+          source = source.replace("import java.util.concurrent.atomic.AtomicLong;" + chr(10), "", 1)
           installer.write_text(source)
           progress_layout = app / "src/main/res/layout/download_progress_dialog.xml"
           layout_source = progress_layout.read_text()
           marker = '                    app:trackThickness="10dp"'
           assert marker in layout_source, "Expected RootFS progress indicator layout not found"
-          layout_source = layout_source.replace(marker, '                    app:indeterminate="true"\\n' + marker, 1)
+          layout_source = layout_source.replace(marker, '                    app:indeterminate="true"' + chr(10) + marker, 1)
           marker = '                    android:id="@+id/TVProgress"'
           assert marker in layout_source
-          layout_source = layout_source.replace(marker, marker + '\\n                    android:visibility="gone"', 1)
+          layout_source = layout_source.replace(marker, marker + chr(10) + '                    android:visibility="gone"', 1)
           progress_layout.write_text(layout_source)
           # The WFC game importer and container bootstrap are withheld until a replacement runtime is available.
           PY
