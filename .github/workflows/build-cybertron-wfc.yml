@@ -74,8 +74,8 @@ jobs:
           assert "minSdkVersion 26" in s, "Expected pinned upstream minSdkVersion not found"
           s = s.replace("minSdkVersion 26", "minSdkVersion 29", 1)
           assert 'versionName "11.3"' in s, "Expected pinned upstream versionName not found"
-          s = s.replace("versionCode 34", "versionCode 38", 1)
-          s = s.replace('versionName "11.3"', 'versionName "1.1.7"', 1)
+          s = s.replace("versionCode 34", "versionCode 40", 1)
+          s = s.replace('versionName "11.3"', 'versionName "1.1.9"', 1)
           gradle.write_text(s)
           manifest = app / "src/main/AndroidManifest.xml"
           s = manifest.read_text()
@@ -252,7 +252,15 @@ jobs:
           assert marker in layout_source
           layout_source = layout_source.replace(marker, marker + chr(10) + '                    android:visibility="gone"', 1)
           progress_layout.write_text(layout_source)
-          # The WFC game importer and container bootstrap are withheld until a replacement runtime is available.
+          # Install the real Winlator ContainerManager-backed WFC bootstrapper.
+          bootstrapper = app / "src/main/java/com/winlator/WfcContainerBootstrapper.java"
+          shutil.copyfile("build-support/WfcContainerBootstrapper.java", bootstrapper)
+          main = app / "src/main/java/com/winlator/MainActivity.java"
+          main_source = main.read_text()
+          marker = "            if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);"
+          assert marker in main_source, "Expected MainActivity RootFS setup call not found"
+          main_source = main_source.replace(marker, marker + chr(10) + "            WfcContainerBootstrapper.ensure(this);", 1)
+          main.write_text(main_source)
           PY
           grep -q "com.cybertronrecomplabs.tfwfc" "$APP/build.gradle"
           grep -q "Cybertron Recomp Labs : TF WFC" "$APP/src/main/res/values/strings.xml"
@@ -262,6 +270,9 @@ jobs:
           grep -q "dialog.setIndeterminate(true)" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           ! grep -q "getContentLength" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           grep -q "dialog.closeOnUiThread()" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          grep -q "WfcContainerBootstrapper.ensure(this)" "$APP/src/main/java/com/winlator/MainActivity.java"
+          grep -q "createContainerAsync(data" "$APP/src/main/java/com/winlator/WfcContainerBootstrapper.java"
+          grep -q "Box64Preset.INTERMEDIATE" "$APP/src/main/java/com/winlator/WfcContainerBootstrapper.java"
           grep -q "CrashLogger.record" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           grep -q 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/AndroidManifest.xml"
           grep -q '"com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/java/com/winlator/core/FileUtils.java"
@@ -282,12 +293,13 @@ jobs:
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
-          printf '%s\n' "$BADGING" | grep -F "versionCode='38' versionName='1.1.7'"
+          printf '%s\n' "$BADGING" | grep -F "versionCode='40' versionName='1.1.9'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'29'"
           APK_BYTES="$(stat -c%s "$APK")"
           test "$APK_BYTES" -lt $((300 * 1024 * 1024)) || { echo "APK exceeds the 300 MiB release ceiling" >&2; exit 1; }
           unzip -l "$APK" | grep -F 'assets/rootfs.tzst'
           unzip -l "$APK" | grep -F 'assets/rootfs_patches.tzst'
+          unzip -l "$APK" | grep -F 'assets/container_pattern.tzst'
           unzip -l "$APK" | grep -F 'assets/box64/box64-0.4.4.tzst'
           unzip -l "$APK" | grep -F 'assets/box64/default.box64rc'
           unzip -l "$APK" | grep -F 'assets/dxwrapper/dxvk-2.4.1.tzst'
