@@ -120,12 +120,25 @@ jobs:
           # Shift the inherited Winlator palette to the project's red / violet / electric-blue identity.
           styles = app / "src/main/res/values/styles.xml"
           style_source = styles.read_text()
+          expected_theme_tokens = [
+              '<item name="colorAccent">#0288d1</item>',
+              '<item name="colorPrimary">#505963</item>',
+              '<item name="colorPrimaryDark">#3f474f</item>',
+              '<item name="colorPrimaryVariant">#56677a</item>',
+              '<item name="colorPrimarySurface">#1b1e21</item>',
+              '<item name="colorSecondarySurface">#2d3238</item>',
+          ]
+          for token in expected_theme_tokens:
+              assert token in style_source, "Expected upstream theme token not found: " + token
           style_source = style_source.replace('<item name="colorAccent">#0288d1</item>', '<item name="colorAccent">#00BFFF</item>')
           style_source = style_source.replace('<item name="colorPrimary">#505963</item>', '<item name="colorPrimary">#34205F</item>')
           style_source = style_source.replace('<item name="colorPrimaryDark">#3f474f</item>', '<item name="colorPrimaryDark">#100B22</item>')
           style_source = style_source.replace('<item name="colorPrimaryVariant">#56677a</item>', '<item name="colorPrimaryVariant">#7655C8</item>')
           style_source = style_source.replace('<item name="colorPrimarySurface">#1b1e21</item>', '<item name="colorPrimarySurface">#090D18</item>')
           style_source = style_source.replace('<item name="colorSecondarySurface">#2d3238</item>', '<item name="colorSecondarySurface">#171D2B</item>')
+          assert '<item name="colorAccent">#00BFFF</item>' in style_source
+          assert '<item name="colorPrimary">#34205F</item>' in style_source
+          assert '<item name="colorPrimaryDark">#100B22</item>' in style_source
           styles.write_text(style_source)
           main = app / "src/main/java/com/winlator/MainActivity.java"
           s = main.read_text()
