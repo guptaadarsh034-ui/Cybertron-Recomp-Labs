@@ -143,13 +143,15 @@ jobs:
           s = s.replace(marker, marker + '''
                   shortcuts.removeIf(shortcut -> {
                       String candidate = (shortcut.name + " " + (shortcut.path != null ? shortcut.path : "")).toLowerCase(java.util.Locale.ROOT);
-                      return !(candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"));
+                      boolean managedWfcContainer = "1".equals(shortcut.container.getExtra("cybertronWfcOnly"));
+                      return !(managedWfcContainer || candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"));
                   });''', 1)
           marker = 'private void runFromShortcut(Shortcut shortcut) {'
           assert marker in s
           s = s.replace(marker, marker + '''
               String candidate = (shortcut.name + " " + (shortcut.path != null ? shortcut.path : "")).toLowerCase(java.util.Locale.ROOT);
-              if (!(candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"))) {
+              boolean managedWfcContainer = "1".equals(shortcut.container.getExtra("cybertronWfcOnly"));
+              if (!(managedWfcContainer || candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"))) {
                   AppUtils.showToast(getContext(), "Only Transformers: War for Cybertron is supported in this app.");
                   return;
               }''', 1)
