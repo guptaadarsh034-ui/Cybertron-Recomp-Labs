@@ -116,6 +116,25 @@ jobs:
           assert callback in s, "Expected storage permission callback not found"
           s = s.replace(callback, callback + "\n                WfcContainerBootstrapper.ensure(this);", 1)
           main.write_text(s)
+          # Add the dedicated SAF-based WFC game-folder importer to the actual Winlator APK.
+          importer = app / "src/main/java/com/winlator/WfcGameImportActivity.java"
+          shutil.copyfile("build-support/WfcGameImportActivity.java", importer)
+          menu = app / "src/main/res/menu/main_menu.xml"
+          ms = menu.read_text()
+          menu_item = '        <item android:id="@+id/menu_item_wfc_import" android:title="Import WFC Game" android:icon="@drawable/icon_shortcut" />\\n'
+          assert '</group>' in ms and 'menu_item_wfc_import' not in ms
+          menu.write_text(ms.replace('    </group>', menu_item + '    </group>', 1))
+          marker_case = '            case R.id.menu_item_about:\\n'
+          assert marker_case in main.read_text()
+          main_source = main.read_text().replace(marker_case,
+              '            case R.id.menu_item_wfc_import:\\n                startActivity(new Intent(this, WfcGameImportActivity.class));\\n                break;\\n' + marker_case, 1)
+          main.write_text(main_source)
+          manifest = app / "src/main/AndroidManifest.xml"
+          manifest_source = manifest.read_text()
+          activity_marker = '        <activity android:name="com.winlator.XServerDisplayActivity"'
+          assert activity_marker in manifest_source and 'WfcGameImportActivity' not in manifest_source
+          manifest.write_text(manifest_source.replace(activity_marker,
+              '        <activity android:name="com.winlator.WfcGameImportActivity" android:exported="false" android:theme="@style/AppThemeDark" />\\n\\n' + activity_marker, 1))
           # Reject all non-WFC shortcuts from the visible launcher and launch path.
           shortcuts = app / "src/main/java/com/winlator/ShortcutsFragment.java"
           s = shortcuts.read_text()
