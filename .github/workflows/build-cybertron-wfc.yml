@@ -9,6 +9,7 @@ on:
       - ".gitmodules"
       - "vendor/winlator"
       - "README.md"
+      - "build-support/**"
 
 permissions:
   contents: read
