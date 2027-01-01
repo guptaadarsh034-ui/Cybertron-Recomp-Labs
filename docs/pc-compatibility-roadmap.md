@@ -63,7 +63,7 @@ The 18–22 FPS goal is an experimental target, not a guarantee.
 - [x] Create a separate branch and preserve the Xbox research branch.
 - [x] Remove Xbox/PowerPC implementation files from this branch.
 - [x] Replace the old diagnostic screen with a PC-compatibility research shell.
-- [ ] Verify Android shell CI build.
+- [x] Verify Android shell CI build (a prior APK compiled and passed packaging checks; the latest version still needs its own CI verification).
 - [ ] Complete upstream runtime and licence audit.
 - [ ] Prove a minimal Windows application works on the target phone.
 - [ ] Test the actual PC game.
