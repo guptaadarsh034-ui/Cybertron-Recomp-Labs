@@ -74,8 +74,8 @@ jobs:
           assert "minSdkVersion 26" in s, "Expected pinned upstream minSdkVersion not found"
           s = s.replace("minSdkVersion 26", "minSdkVersion 29", 1)
           assert 'versionName "11.3"' in s, "Expected pinned upstream versionName not found"
-          s = s.replace("versionCode 34", "versionCode 40", 1)
-          s = s.replace('versionName "11.3"', 'versionName "1.1.9"', 1)
+          s = s.replace("versionCode 34", "versionCode 41", 1)
+          s = s.replace('versionName "11.3"', 'versionName "1.1.10"', 1)
           gradle.write_text(s)
           manifest = app / "src/main/AndroidManifest.xml"
           s = manifest.read_text()
@@ -215,13 +215,14 @@ jobs:
               dialog.show(R.string.installing_system_files);
               Thread installer = new Thread(() -> {
                   try {
+                      long rootFsStartedAt = android.os.SystemClock.elapsedRealtime();
                       CrashLogger.event(activity, "RootFS installation started");
                       clearRootDir(rootDir);
                       boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, FILENAME, rootDir);
                       if (success) {
                           rootFS.createRFSVersionFile(LATEST_VERSION);
                           resetContainerRFSVersions(activity);
-                          CrashLogger.event(activity, "RootFS installation completed");
+                          CrashLogger.event(activity, "RootFS installation completed in " + (android.os.SystemClock.elapsedRealtime() - rootFsStartedAt) + " ms");
                       }
                       else {
                           CrashLogger.event(activity, "RootFS extraction returned false");
@@ -273,6 +274,8 @@ jobs:
           grep -q "WfcContainerBootstrapper.ensure(this)" "$APP/src/main/java/com/winlator/MainActivity.java"
           grep -q "createContainerAsync(data" "$APP/src/main/java/com/winlator/WfcContainerBootstrapper.java"
           grep -q "Box64Preset.INTERMEDIATE" "$APP/src/main/java/com/winlator/WfcContainerBootstrapper.java"
+          grep -q "WFC container prefix ready in" "$APP/src/main/java/com/winlator/WfcContainerBootstrapper.java"
+          grep -q "RootFS installation completed in" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           grep -q "CrashLogger.record" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           grep -q 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/AndroidManifest.xml"
           grep -q '"com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/java/com/winlator/core/FileUtils.java"
@@ -293,7 +296,7 @@ jobs:
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
-          printf '%s\n' "$BADGING" | grep -F "versionCode='40' versionName='1.1.9'"
+          printf '%s\n' "$BADGING" | grep -F "versionCode='41' versionName='1.1.10'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'29'"
           APK_BYTES="$(stat -c%s "$APK")"
           test "$APK_BYTES" -lt $((300 * 1024 * 1024)) || { echo "APK exceeds the 300 MiB release ceiling" >&2; exit 1; }
