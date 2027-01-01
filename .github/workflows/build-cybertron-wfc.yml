@@ -81,7 +81,112 @@ jobs:
           old = 'preferences.getBoolean("show_shortcuts_first", false)'
           assert old in s, "Expected upstream startup preference not found"
           s = s.replace(old, 'preferences.getBoolean("show_shortcuts_first", true)', 1)
+          # Hide general-purpose navigation destinations in the branded build.
+          marker = 'navigationView.setNavigationItemSelectedListener(this);'
+          assert marker in s
+          s = s.replace(marker, marker + '''
+                  navigationView.getMenu().findItem(R.id.menu_item_containers).setVisible(false);
+                  navigationView.getMenu().findItem(R.id.menu_item_input_controls).setVisible(false);
+                  navigationView.getMenu().findItem(R.id.menu_item_settings).setVisible(false);
+                  navigationView.getMenu().findItem(R.id.menu_item_about).setVisible(false);''', 1)
+          # Keep shortcuts as the only visible app surface.
           main.write_text(s)
+          boot = app / "src/main/java/com/winlator/WfcContainerBootstrapper.java"
+          boot.write_text(r\'''package com.winlator;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import com.winlator.container.Container;
+import com.winlator.container.ContainerManager;
+import com.winlator.core.WineInfo;
+import com.winlator.xenvironment.RootFS;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Creates and activates the single managed WFC container after RootFS is ready. */
+public final class WfcContainerBootstrapper {
+    private static final String MARKER = "cybertronWfcOnly";
+    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    private WfcContainerBootstrapper() {}
+
+    public static void ensure(MainActivity activity) {
+        waitForRootFS(activity, 0);
+    }
+
+    private static void waitForRootFS(MainActivity activity, int attempt) {
+        if (activity.isFinishing()) return;
+        RootFS root = RootFS.find(activity);
+        if (root.isValid()) {
+            createIfMissing(activity);
+            return;
+        }
+        if (attempt < 120) HANDLER.postDelayed(() -> waitForRootFS(activity, attempt + 1), 1500);
+        else AppUtils.showToast(activity, "Cybertron setup: system files are not ready. Reopen the app after installation.");
+    }
+
+    private static void createIfMissing(MainActivity activity) {
+        ContainerManager manager = new ContainerManager(activity);
+        for (Container existing : manager.getContainers()) {
+            if ("1".equals(existing.getExtra(MARKER))) {
+                manager.activateContainer(existing);
+                return;
+            }
+        }
+        try {
+            JSONObject data = new JSONObject();
+            data.put("name", "Cybertron WFC");
+            data.put("screenSize", "1280x720");
+            data.put("envVars", Container.DEFAULT_ENV_VARS);
+            data.put("graphicsDriver", com.winlator.container.GraphicsDrivers.DEFAULT_VULKAN_DRIVER + "," +
+                    com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER);
+            data.put("dxwrapper", Container.DEFAULT_DXWRAPPER);
+            data.put("wincomponents", Container.DEFAULT_WINCOMPONENTS);
+            data.put("audioDriver", Container.DEFAULT_AUDIO_DRIVER);
+            data.put("startupSelection", Container.STARTUP_SELECTION_ESSENTIAL);
+            data.put("extraData", new JSONObject().put(MARKER, "1"));
+            manager.createContainerAsync(data, container -> {
+                if (container == null) {
+                    AppUtils.showToast(activity, "Cybertron WFC container creation failed.");
+                    return;
+                }
+                container.putExtra(MARKER, "1");
+                container.saveData();
+                manager.activateContainer(container);
+                AppUtils.showToast(activity, "Cybertron WFC container is ready.");
+            });
+        }
+        catch (JSONException e) {
+            AppUtils.showToast(activity, "Cybertron WFC container configuration failed.");
+        }
+    }
+}
+\''')
+          # Ensure the prebuilt container is created only after upstream RootFS setup starts.
+          marker = 'if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);'
+          assert marker in s
+          s = s.replace(marker, marker + '\\n            WfcContainerBootstrapper.ensure(this);', 1)
+          main.write_text(s)
+          # Reject all non-WFC shortcuts from the visible launcher and launch path.
+          shortcuts = app / "src/main/java/com/winlator/ShortcutsFragment.java"
+          s = shortcuts.read_text()
+          marker = 'ArrayList<Shortcut> shortcuts = manager.loadShortcuts(selectedFolder);'
+          assert marker in s
+          s = s.replace(marker, marker + '''
+                  shortcuts.removeIf(shortcut -> {
+                      String candidate = (shortcut.name + " " + (shortcut.path != null ? shortcut.path : "")).toLowerCase(java.util.Locale.ROOT);
+                      return !(candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"));
+                  });''', 1)
+          marker = 'private void runFromShortcut(Shortcut shortcut) {'
+          assert marker in s
+          s = s.replace(marker, marker + '''
+              String candidate = (shortcut.name + " " + (shortcut.path != null ? shortcut.path : "")).toLowerCase(java.util.Locale.ROOT);
+              if (!(candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"))) {
+                  AppUtils.showToast(getContext(), "Only Transformers: War for Cybertron is supported in this app.");
+                  return;
+              }''', 1)
+          shortcuts.write_text(s)
           PY
           grep -q "com.cybertronrecomplabs.tfwfc" "$APP/build.gradle"
           grep -q "Cybertron Recomp Labs : TF WFC" "$APP/src/main/res/values/strings.xml"
