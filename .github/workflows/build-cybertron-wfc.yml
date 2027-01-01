@@ -125,11 +125,6 @@ jobs:
           # Hide general-purpose navigation destinations in the branded build.
           marker = 'navigationView.setNavigationItemSelectedListener(this);'
           assert marker in s
-          s = s.replace(marker, marker + '''
-                  navigationView.getMenu().findItem(R.id.menu_item_containers).setVisible(false);
-                  navigationView.getMenu().findItem(R.id.menu_item_input_controls).setVisible(false);
-                  navigationView.getMenu().findItem(R.id.menu_item_settings).setVisible(false);
-                  navigationView.getMenu().findItem(R.id.menu_item_about).setVisible(false);''', 1)
           # Keep shortcuts as the only visible app surface.
           main.write_text(s)
           import shutil
