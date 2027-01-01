@@ -143,81 +143,26 @@ jobs:
           main_source = main_source.replace(marker, marker + "\n        CrashLogger.install(this);\n        CrashLogger.event(this, \"MainActivity.onCreate entered\");", 1)
           main.write_text(main_source)
           s = main_source
-          boot = app / "src/main/java/com/winlator/WfcContainerBootstrapper.java"
-          boot.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copyfile("build-support/WfcContainerBootstrapper.java", boot)
-          # Ensure the prebuilt container is created only after upstream RootFS setup starts.
-          marker = 'if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);'
-          assert marker in s
-          s = s.replace(marker, marker + '\n            WfcContainerBootstrapper.ensure(this);', 1)
-          main.write_text(s)
+          # RootFS is deliberately not bundled or installed in the default APK.
+          # Remove upstream first-run installer calls so launch never extracts a Linux image.
+          main = app / "src/main/java/com/winlator/MainActivity.java"
+          main_source = main.read_text()
+          main_source = main_source.replace("if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);", "if (!requestAppPermissions()) { /* RootFS auto-install disabled */ }")
+          main_source = main_source.replace("RootFSInstaller.installIfNeeded(this);", "/* RootFS auto-install disabled in the lightweight Cybertron build. */")
+          main.write_text(main_source)
+          # Remove bundled RootFS and container-pattern payloads from Android assets.
+          for asset_root in (app / "src/main/assets", app / "src/debug/assets", app / "src/release/assets"):
+              if asset_root.exists():
+                  for candidate in asset_root.rglob("*"):
+                      if candidate.is_file() and ("rootfs" in candidate.name.lower() or candidate.name.lower() == "container_pattern.tzst"):
+                          candidate.unlink()
           # Detect Adreno 710 and newer models accurately.
           gpu = app / "src/main/java/com/winlator/core/GPUHelper.java"
           s = gpu.read_text()
           old = 'Pattern.compile("adreno[^678]*([678][0-9]{2})", Pattern.CASE_INSENSITIVE)'
           assert old in s, "Expected upstream Adreno detector not found"
           gpu.write_text(s.replace(old, 'Pattern.compile("adreno[^0-9]*([0-9]{3})", Pattern.CASE_INSENSITIVE)', 1))
-          # Ensure WFC bootstrap also starts after storage permission is granted.
-          main = app / "src/main/java/com/winlator/MainActivity.java"
-          s = main.read_text()
-          old = "RootFSInstaller.installIfNeeded(this);"
-          assert s.count(old) >= 2, "Expected permission callback and normal startup installer calls"
-          callback = "if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {\n                RootFSInstaller.installIfNeeded(this);"
-          assert callback in s, "Expected storage permission callback not found"
-          s = s.replace(callback, callback + "\n                WfcContainerBootstrapper.ensure(this);", 1)
-          main.write_text(s)
-          # Prevent duplicate first-run RootFS extraction jobs from racing each other.
-          installer = app / "src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
-          installer_source = installer.read_text()
-          package_marker = "package com.winlator.xenvironment;\n"
-          assert package_marker in installer_source
-          installer_source = installer_source.replace(package_marker, package_marker + "\nimport com.winlator.CrashLogger;\n", 1)
-          marker = "public abstract class RootFSInstaller {"
-          assert marker in installer_source
-          installer_source = installer_source.replace(marker, marker + "\n    private static final java.util.concurrent.atomic.AtomicBoolean CYBERTRON_INSTALLING = new java.util.concurrent.atomic.AtomicBoolean(false);", 1)
-          marker = "    public static void install(final MainActivity activity) {"
-          assert marker in installer_source
-          installer_source = installer_source.replace(marker, marker + "\n        if (!CYBERTRON_INSTALLING.compareAndSet(false, true)) {\n            CrashLogger.event(activity, \"Ignored duplicate RootFS installation request\");\n            return;\n        }\n        CrashLogger.event(activity, \"RootFS installation started\");", 1)
-          marker = "            clearRootDir(rootDir);"
-          assert marker in installer_source
-          installer_source = installer_source.replace(marker, "            try {\n            CrashLogger.event(activity, \"RootFS extraction worker entered\");\n" + marker, 1)
-          marker = "            final int progress = (int)(((float)totalSize / contentLength) * 100);"
-          assert marker in installer_source
-          installer_source = installer_source.replace(marker, "            final int progress = contentLength > 0 ? Math.min(99, (int)(((double)totalSize / contentLength) * 100.0)) : 0;", 1)
-          marker = "            dialog.closeOnUiThread();"
-          assert marker in installer_source
-          installer_source = installer_source.replace(marker, """            dialog.closeOnUiThread();
-            CrashLogger.event(activity, "RootFS extraction worker completed; success=" + success);
-            }
-            catch (Throwable error) {
-                CrashLogger.record(activity, "RootFS installation worker failed", error);
-                AppUtils.showToast(activity, "Cybertron system installation failed. Check diagnostics and available storage, then reopen the app.");
-                dialog.closeOnUiThread();
-            }
-            finally {
-                CYBERTRON_INSTALLING.set(false);
-                CrashLogger.event(activity, "RootFS installation lock released");
-            }""", 1)
-          installer.write_text(installer_source)
-          # Add the dedicated SAF-based WFC game-folder importer to the actual Winlator APK.
-          importer = app / "src/main/java/com/winlator/WfcGameImportActivity.java"
-          shutil.copyfile("build-support/WfcGameImportActivity.java", importer)
-          menu = app / "src/main/res/menu/main_menu.xml"
-          ms = menu.read_text()
-          menu_item = '        <item android:id="@+id/menu_item_wfc_import" android:title="Import WFC Game" android:icon="@drawable/icon_shortcut" />\n'
-          assert '</group>' in ms and 'menu_item_wfc_import' not in ms
-          menu.write_text(ms.replace('    </group>', menu_item + '    </group>', 1))
-          marker_case = '            case R.id.menu_item_about:\n'
-          assert marker_case in main.read_text()
-          main_source = main.read_text().replace(marker_case,
-              '            case R.id.menu_item_wfc_import:\n                startActivity(new Intent(this, WfcGameImportActivity.class));\n                break;\n' + marker_case, 1)
-          main.write_text(main_source)
-          manifest = app / "src/main/AndroidManifest.xml"
-          manifest_source = manifest.read_text()
-          activity_marker = '        <activity android:name="com.winlator.XServerDisplayActivity"'
-          assert activity_marker in manifest_source and 'WfcGameImportActivity' not in manifest_source
-          manifest.write_text(manifest_source.replace(activity_marker,
-              '        <activity android:name="com.winlator.WfcGameImportActivity" android:exported="false" android:theme="@style/AppThemeDark" />\n\n' + activity_marker, 1))
+          # The WFC game importer and container bootstrap are withheld until a replacement runtime is available.
           # Reject all non-WFC shortcuts from the visible launcher and launch path.
           shortcuts = app / "src/main/java/com/winlator/ShortcutsFragment.java"
           s = shortcuts.read_text()
@@ -258,9 +203,8 @@ jobs:
           APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
-          unzip -l "$APK" | grep -E 'assets/rootfs.tzst'
-          unzip -l "$APK" | grep -E 'assets/container_pattern.tzst'
           unzip -l "$APK" | grep -E 'assets/box64/box64-.*tzst'
+          if unzip -l "$APK" | grep -qiE 'assets/[^ ]*rootfs[^ ]*'; then echo "Unexpected RootFS payload in APK" >&2; exit 1; fi
           mkdir -p dist
           cp "$APK" dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
           sha256sum dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
