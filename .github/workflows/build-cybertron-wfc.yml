@@ -172,9 +172,26 @@ jobs:
           marker = "    public static void install(final MainActivity activity) {"
           assert marker in installer_source
           installer_source = installer_source.replace(marker, marker + "\n        if (!CYBERTRON_INSTALLING.compareAndSet(false, true)) {\n            CrashLogger.event(activity, \"Ignored duplicate RootFS installation request\");\n            return;\n        }\n        CrashLogger.event(activity, \"RootFS installation started\");", 1)
+          marker = "            clearRootDir(rootDir);"
+          assert marker in installer_source
+          installer_source = installer_source.replace(marker, "            try {\n            CrashLogger.event(activity, \"RootFS extraction worker entered\");\n" + marker, 1)
+          marker = "            final int progress = (int)(((float)totalSize / contentLength) * 100);"
+          assert marker in installer_source
+          installer_source = installer_source.replace(marker, "            final int progress = contentLength > 0 ? Math.min(99, (int)(((double)totalSize / contentLength) * 100.0)) : 0;", 1)
           marker = "            dialog.closeOnUiThread();"
           assert marker in installer_source
-          installer_source = installer_source.replace(marker, marker + "\n            CYBERTRON_INSTALLING.set(false);\n            CrashLogger.event(activity, \"RootFS installation worker finished\");", 1)
+          installer_source = installer_source.replace(marker, """            dialog.closeOnUiThread();
+            CrashLogger.event(activity, "RootFS extraction worker completed; success=" + success);
+            }
+            catch (Throwable error) {
+                CrashLogger.record(activity, "RootFS installation worker failed", error);
+                AppUtils.showToast(activity, "Cybertron system installation failed. Check diagnostics and available storage, then reopen the app.");
+                dialog.closeOnUiThread();
+            }
+            finally {
+                CYBERTRON_INSTALLING.set(false);
+                CrashLogger.event(activity, "RootFS installation lock released");
+            }""", 1)
           installer.write_text(installer_source)
           # Add the dedicated SAF-based WFC game-folder importer to the actual Winlator APK.
           importer = app / "src/main/java/com/winlator/WfcGameImportActivity.java"
