@@ -108,7 +108,7 @@ Do not expect the game to launch until the Windows test-app, graphics, display, 
 | Import and launch the user's own game installation | Pending |
 | Verify game rendering and actual gameplay | Pending |
 
-The beta target is **25 December 2026** and the stable-release target is **April 2027 or later**. These are planning targets, not promises. A release will be delayed rather than advertised as stable without passing its test requirements.
+The original beta target of **25 December 2026 was not met**. A revised beta date will be set only after the runtime passes its basic on-device validation gates. The stable-release target remains **April 2027 or later**, subject to testing. These are planning targets, not promises; a release will be delayed rather than advertised as stable without passing its test requirements.
 
 - [PC Compatibility Roadmap](docs/pc-compatibility-roadmap.md)
 - [Android Runtime Execution Status](docs/android-runtime-execution-status.md)
