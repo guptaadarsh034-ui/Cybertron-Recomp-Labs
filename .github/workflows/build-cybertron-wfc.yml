@@ -72,8 +72,8 @@ jobs:
           assert "minSdkVersion 26" in s, "Expected pinned upstream minSdkVersion not found"
           s = s.replace("minSdkVersion 26", "minSdkVersion 29", 1)
           assert 'versionName "11.3"' in s, "Expected pinned upstream versionName not found"
-          s = s.replace("versionCode 34", "versionCode 35", 1)
-          s = s.replace('versionName "11.3"', 'versionName "1.1.4"', 1)
+          s = s.replace("versionCode 34", "versionCode 36", 1)
+          s = s.replace('versionName "11.3"', 'versionName "1.1.5"', 1)
           gradle.write_text(s)
           manifest = app / "src/main/AndroidManifest.xml"
           s = manifest.read_text()
@@ -124,10 +124,15 @@ jobs:
           old = 'preferences.getBoolean("show_shortcuts_first", false)'
           assert old in s, "Expected upstream startup preference not found"
           s = s.replace(old, 'preferences.getBoolean("show_shortcuts_first", false)', 1)
-          # Hide general-purpose navigation destinations in the branded build.
+          # WFC-focused navigation: Containers is the workspace; retain input and settings tools.
           marker = 'navigationView.setNavigationItemSelectedListener(this);'
           assert marker in s
-          # Keep shortcuts as the only visible app surface.
+          nav_patch = marker + '\\n        navigationView.getMenu().findItem(R.id.menu_item_shortcuts).setVisible(false);\\n        navigationView.getMenu().findItem(R.id.menu_item_about).setVisible(false);'
+          s = s.replace(marker, nav_patch, 1)
+          # Route startup and any stale Shortcuts request to Containers.
+          old_menu = 'int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : (showShortcutsFirst ? R.id.menu_item_shortcuts : R.id.menu_item_containers);'
+          if old_menu in s:
+              s = s.replace(old_menu, 'int menuItemId = selectedMenuItemId == R.id.menu_item_input_controls || selectedMenuItemId == R.id.menu_item_settings ? selectedMenuItemId : R.id.menu_item_containers;', 1)
           main.write_text(s)
           import shutil
           # Persist uncaught Java exceptions and startup breadcrumbs inside app-private storage.
