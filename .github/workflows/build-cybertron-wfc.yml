@@ -1,0 +1,113 @@
+name: Build Cybertron WFC dedicated APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cybertron-wfc-remake]
+    paths:
+      - ".github/workflows/build-cybertron-wfc.yml"
+      - ".gitmodules"
+      - "vendor/winlator"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout project and pinned Winlator source
+        uses: actions/checkout@v4
+        with:
+          ref: cybertron-wfc-remake
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install upstream Android toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Verify complete upstream source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f vendor/winlator/app/gradlew
+          test -f vendor/winlator/app/app/build.gradle
+          test -f vendor/winlator/app/app/src/main/cpp/CMakeLists.txt
+          test -d vendor/winlator/app/app/src/main/cpp/winlator
+          test -d vendor/winlator/app/app/src/main/cpp/vortekrenderer
+          test -d vendor/winlator/app/app/src/main/cpp/gladiorenderer
+          git -C vendor/winlator rev-parse HEAD
+          git -C vendor/winlator/app rev-parse HEAD
+
+      - name: Apply Cybertron app identity and WFC-first startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="vendor/winlator/app/app"
+          python3 - <<'PY'
+          from pathlib import Path
+          app = Path("vendor/winlator/app/app")
+          gradle = app / "build.gradle"
+          s = gradle.read_text()
+          old = "applicationId 'com.winlator'"
+          assert old in s, "Expected upstream applicationId not found"
+          gradle.write_text(s.replace(old, "applicationId 'com.cybertronrecomplabs.tfwfc'", 1))
+          manifest = app / "src/main/AndroidManifest.xml"
+          s = manifest.read_text()
+          old = 'android:authorities="com.winlator.FileProvider"'
+          assert old in s, "Expected upstream FileProvider authority not found"
+          manifest.write_text(s.replace(old, 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
+          strings = app / "src/main/res/values/strings.xml"
+          s = strings.read_text()
+          old = '<string name="app_name">Winlator</string>'
+          assert old in s, "Expected upstream app_name not found"
+          strings.write_text(s.replace(old, '<string name="app_name">Cybertron Recomp Labs : TF WFC</string>', 1))
+          main = app / "src/main/java/com/winlator/MainActivity.java"
+          s = main.read_text()
+          old = 'preferences.getBoolean("show_shortcuts_first", false)'
+          assert old in s, "Expected upstream startup preference not found"
+          s = s.replace(old, 'preferences.getBoolean("show_shortcuts_first", true)', 1)
+          main.write_text(s)
+          PY
+          grep -q "com.cybertronrecomplabs.tfwfc" "$APP/build.gradle"
+          grep -q "Cybertron Recomp Labs : TF WFC" "$APP/src/main/res/values/strings.xml"
+
+      - name: Build ARM64 debug APK
+        working-directory: vendor/winlator/app
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify package identity and APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          mkdir -p dist
+          cp "$APK" dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+          sha256sum dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+          ls -lh dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+
+      - name: Upload Cybertron APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cybertron-recomp-labs-tf-wfc-arm64-debug
+          path: dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+          if-no-files-found: error
+          retention-days: 14
