@@ -6,6 +6,7 @@ import android.os.Looper;
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.core.AppUtils;
+import com.winlator.core.GPUHelper;
 import com.winlator.xenvironment.RootFS;
 
 import org.json.JSONException;
@@ -47,15 +48,29 @@ public final class WfcContainerBootstrapper {
         try {
             JSONObject data = new JSONObject();
             data.put("name", "Cybertron WFC");
-            data.put("screenSize", "1280x720");
+            short adrenoModel = GPUHelper.getAdrenoModelId(activity);
+            // Conservative defaults: 6xx starts at 540p; 7xx/8xx starts at 720p.
+            // Turnip is selected only when an Adreno model is positively identified.
+            String screenSize = adrenoModel >= 700 ? "1280x720" : "960x540";
+            String graphicsDriver = adrenoModel >= 600
+                    ? com.winlator.container.GraphicsDrivers.TURNIP + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER
+                    : com.winlator.container.GraphicsDrivers.VORTEK + "," + com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER;
+            data.put("screenSize", screenSize);
             data.put("envVars", Container.DEFAULT_ENV_VARS);
-            data.put("graphicsDriver", com.winlator.container.GraphicsDrivers.DEFAULT_VULKAN_DRIVER + "," +
-                    com.winlator.container.GraphicsDrivers.DEFAULT_OPENGL_DRIVER);
+            data.put("graphicsDriver", graphicsDriver);
             data.put("dxwrapper", Container.DEFAULT_DXWRAPPER);
             data.put("wincomponents", Container.DEFAULT_WINCOMPONENTS);
             data.put("audioDriver", Container.DEFAULT_AUDIO_DRIVER);
             data.put("startupSelection", Container.STARTUP_SELECTION_ESSENTIAL);
-            data.put("extraData", new JSONObject().put(MARKER, "1"));
+            JSONObject profile = new JSONObject();
+            profile.put(MARKER, "1");
+            profile.put("cybertronGpuModel", String.valueOf(adrenoModel));
+            profile.put("cybertronProfile", adrenoModel >= 800 ? "snapdragon-8-high" :
+                    adrenoModel >= 700 ? "snapdragon-7-balanced" :
+                    adrenoModel >= 600 ? "snapdragon-6-compatibility" : "generic-vulkan-safe");
+            profile.put("cybertronResolution", screenSize);
+            profile.put("cybertronGraphicsDriver", graphicsDriver);
+            data.put("extraData", profile);
             manager.createContainerAsync(data, container -> {
                 if (container == null) {
                     AppUtils.showToast(activity, "Cybertron WFC container creation failed.");
