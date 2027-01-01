@@ -33,12 +33,21 @@ public final class WfcContainerBootstrapper {
     }
 
     private static void waitForRootFS(MainActivity activity, int attempt) {
-        if (activity.isFinishing()) return;
+        if (activity.isFinishing()) {
+            STARTED.set(false);
+            CrashLogger.event(activity, "WFC bootstrap cancelled because the activity is finishing");
+            return;
+        }
         if (RootFS.find(activity).isValid()) {
             createIfMissing(activity);
             return;
         }
         if (attempt < 400) {
+            if (attempt > 0 && attempt % 20 == 0) {
+                CrashLogger.event(activity, "Still waiting for RootFS after " +
+                        ((SystemClock.elapsedRealtime() - setupStartedAt) / 1000) +
+                        " seconds; poll=" + attempt);
+            }
             HANDLER.postDelayed(() -> waitForRootFS(activity, attempt + 1), 1500);
         }
         else {
