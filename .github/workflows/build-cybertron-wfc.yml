@@ -204,7 +204,8 @@ jobs:
           layout_source = progress_layout.read_text()
           marker = '                    app:trackThickness="10dp"'
           assert marker in layout_source, "Expected RootFS progress indicator layout not found"
-          layout_source = layout_source.replace(marker, '                    app:indeterminate="true"' + chr(10) + marker, 1)
+          # Material Components 1.4 CircularProgressIndicator is indeterminate by default.
+          # Do not add app:indeterminate: this pinned version does not declare that XML attribute.
           marker = '                    android:id="@+id/TVProgress"'
           assert marker in layout_source
           layout_source = layout_source.replace(marker, marker + chr(10) + '                    android:visibility="gone"', 1)
