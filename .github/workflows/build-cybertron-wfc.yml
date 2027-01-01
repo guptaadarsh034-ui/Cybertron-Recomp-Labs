@@ -237,6 +237,9 @@ jobs:
           grep -q "Cybertron Recomp Labs : TF WFC" "$APP/src/main/res/values/strings.xml"
           grep -q "cybertron_brand_mark" "$APP/src/main/AndroidManifest.xml"
           test -s "$APP/src/main/res/drawable/cybertron_brand_mark.xml"
+          grep -q "setIndeterminate(boolean indeterminate)" "$APP/src/main/java/com/winlator/core/DownloadProgressDialog.java"
+          grep -q "dialog.setIndeterminate(true)" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          ! grep -q 'app:indeterminate=' "$APP/src/main/res/layout/download_progress_dialog.xml"
 
       - name: Build ARM64 debug APK
         working-directory: vendor/winlator/app
@@ -250,7 +253,12 @@ jobs:
           set -euo pipefail
           APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          printf '%s\n' "$BADGING" | grep -F "versionCode='37' versionName='1.1.6'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'29'"
+          APK_BYTES="$(stat -c%s "$APK")"
+          test "$APK_BYTES" -lt $((300 * 1024 * 1024)) || { echo "APK exceeds the 300 MiB release ceiling" >&2; exit 1; }
           unzip -l "$APK" | grep -E 'assets/box64/box64-.*tzst'
           unzip -l "$APK" | grep -qiE 'assets/[^ ]*rootfs[^ ]*' || { echo "Required RootFS payload missing from APK" >&2; exit 1; }
           mkdir -p dist
