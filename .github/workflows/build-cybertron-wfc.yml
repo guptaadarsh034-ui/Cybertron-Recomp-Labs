@@ -161,13 +161,21 @@ jobs:
           dialog_source = progress_dialog.read_text()
           marker = "    public void setProgress(int progress) {"
           assert marker in dialog_source, "Expected DownloadProgressDialog.setProgress not found"
+          field_marker = "    private Dialog dialog;"
+          assert field_marker in dialog_source, "Expected DownloadProgressDialog dialog field not found"
+          dialog_source = dialog_source.replace(field_marker, field_marker + chr(10) + "    private boolean indeterminate = false;", 1)
           indeterminate_method = """    public void setIndeterminate(boolean indeterminate) {
-                  if (dialog == null) return;
-                  ((CircularProgressIndicator)dialog.findViewById(R.id.CircularProgressIndicator)).setIndeterminate(indeterminate);
+                  this.indeterminate = indeterminate;
+                  if (dialog != null && !dialog.isShowing()) {
+                      ((CircularProgressIndicator)dialog.findViewById(R.id.CircularProgressIndicator)).setIndeterminate(indeterminate);
+                  }
               }
 
           """
           dialog_source = dialog_source.replace(marker, indeterminate_method + marker, 1)
+          progress_marker = "        setProgress(0);"
+          assert progress_marker in dialog_source, "Expected progress initialization not found"
+          dialog_source = dialog_source.replace(progress_marker, progress_marker + chr(10) + "        if (indeterminate) ((CircularProgressIndicator)dialog.findViewById(R.id.CircularProgressIndicator)).setIndeterminate(true);", 1)
           progress_dialog.write_text(dialog_source)
           installer = app / "src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
           source = installer.read_text()
@@ -182,8 +190,8 @@ jobs:
               SettingsFragment.resetPreferenceVersions(activity);
 
               final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
-              dialog.show(R.string.installing_system_files);
               dialog.setIndeterminate(true);
+              dialog.show(R.string.installing_system_files);
               Thread installer = new Thread(() -> {
                   try {
                       CrashLogger.event(activity, "RootFS installation started");
