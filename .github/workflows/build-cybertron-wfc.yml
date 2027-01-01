@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-cybertron-wfc.yml"
+      - ".gitmodules"
+      - "vendor/winlator"
+      - "README.md"
+      - "build-support/**"
 
 permissions:
   contents: read
@@ -14,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout dedicated Cybertron WFC source branch
+      - name: Checkout project and pinned Winlator source
         uses: actions/checkout@v4
         with:
           ref: cybertron-wfc-remake
@@ -47,33 +51,222 @@ jobs:
           test -d vendor/winlator/app/app/src/main/cpp/winlator
           test -d vendor/winlator/app/app/src/main/cpp/vortekrenderer
           test -d vendor/winlator/app/app/src/main/cpp/gladiorenderer
-          git -C vendor/winlator rev-parse HEAD
-          git -C vendor/winlator/app rev-parse HEAD
+          test "$(git -C vendor/winlator rev-parse HEAD)" = "21fb449e9792825dfbaa220c307c0da7f18d074d"
+          test "$(git -C vendor/winlator/app rev-parse HEAD)" = "d8a1a25084afa1530e76cf2739b8aa730624b7f3"
+          test "$(git -C vendor/winlator/gladio rev-parse HEAD)" = "95b09faae04ffa23c604c25f1754550cf8155177"
+          test "$(git -C vendor/winlator/vortek rev-parse HEAD)" = "4e0d790ef8afee4766b40e194bc82d2505d5ea0f"
 
       - name: Apply Cybertron app identity and WFC-first startup
         shell: bash
         run: |
           set -euo pipefail
+          APP="vendor/winlator/app/app"
           python3 - <<'PY'
           from pathlib import Path
           app = Path("vendor/winlator/app/app")
           gradle = app / "build.gradle"
           s = gradle.read_text()
-          assert "applicationId 'com.winlator'" in s
-          gradle.write_text(s.replace("applicationId 'com.winlator'", "applicationId 'com.cybertronrecomplabs.tfwfc'", 1))
+          old = "applicationId 'com.winlator'"
+          assert old in s, "Expected upstream applicationId not found"
+          s = s.replace(old, "applicationId 'com.cybertronrecomplabs.tfwfc'", 1)
+          # Cybertron release numbering: increment versionCode and set branded versionName.
+          assert "versionCode 34" in s, "Expected pinned upstream versionCode not found"
+          assert "minSdkVersion 26" in s, "Expected pinned upstream minSdkVersion not found"
+          s = s.replace("minSdkVersion 26", "minSdkVersion 29", 1)
+          assert 'versionName "11.3"' in s, "Expected pinned upstream versionName not found"
+          s = s.replace("versionCode 34", "versionCode 39", 1)
+          s = s.replace('versionName "11.3"', 'versionName "1.1.8"', 1)
+          gradle.write_text(s)
           manifest = app / "src/main/AndroidManifest.xml"
           s = manifest.read_text()
-          assert 'android:authorities="com.winlator.FileProvider"' in s
-          manifest.write_text(s.replace('android:authorities="com.winlator.FileProvider"', 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
+          old = 'android:authorities="com.winlator.FileProvider"'
+          assert old in s, "Expected upstream FileProvider authority not found"
+          manifest.write_text(s.replace(old, 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
+          # Keep the Java FileProvider caller in sync with the renamed manifest authority.
+          file_utils = app / "src/main/java/com/winlator/core/FileUtils.java"
+          file_utils_source = file_utils.read_text()
+          old_authority = '"com.winlator.FileProvider"'
+          assert old_authority in file_utils_source, "Expected upstream FileProvider authority in FileUtils not found"
+          file_utils.write_text(file_utils_source.replace(old_authority, '"com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
           strings = app / "src/main/res/values/strings.xml"
           s = strings.read_text()
-          assert '<string name="app_name">Winlator</string>' in s
-          strings.write_text(s.replace('<string name="app_name">Winlator</string>', '<string name="app_name">Cybertron Recomp Labs : TF WFC</string>', 1))
+          old = '<string name="app_name">Winlator</string>'
+          assert old in s, "Expected upstream app_name not found"
+          strings.write_text(s.replace(old, '<string name="app_name">Cybertron Recomp Labs : TF WFC</string>', 1))
+          # Cybertron visual identity: split red/purple crest with an electric-blue centre seam.
+          drawable = app / "src/main/res/drawable"
+          drawable.mkdir(parents=True, exist_ok=True)
+          brand_icon = drawable / "cybertron_brand_mark.xml"
+          brand_icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#080B16" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#D92722" android:strokeColor="#FF7A54" android:strokeWidth="1.4"
+                  android:pathData="M8,15 L50,19 L50,91 L18,76 L8,15 M17,29 L42,32 L42,43 L24,41z"/>
+              <path android:fillColor="#5423B8" android:strokeColor="#A98BFF" android:strokeWidth="1.4"
+                  android:pathData="M100,15 L58,19 L58,91 L90,76 L100,15 M91,29 L66,32 L66,43 L84,41z"/>
+              <path android:fillColor="#00C8FF" android:pathData="M51,12h6v84h-6z"/>
+              <path android:fillColor="#8BEAFF" android:pathData="M54,6 L59,18 L54,30 L49,18z"/>
+              <path android:fillColor="#111827" android:strokeColor="#00BFFF" android:strokeWidth="1.2"
+                  android:pathData="M31,55 L50,49 L50,83 L31,73z M77,55 L58,49 L58,83 L77,73z"/>
+          </vector>
+          """)
+          manifest = app / "src/main/AndroidManifest.xml"
+          manifest_source = manifest.read_text()
+          manifest_source = manifest_source.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/cybertron_brand_mark"')
+          manifest_source = manifest_source.replace('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@drawable/cybertron_brand_mark"')
+          manifest.write_text(manifest_source)
+          # Shift the inherited Winlator palette to the project's red / violet / electric-blue identity.
+          styles = app / "src/main/res/values/styles.xml"
+          style_source = styles.read_text()
+          expected_theme_tokens = [
+              '<item name="colorAccent">#0288d1</item>',
+              '<item name="colorPrimary">#505963</item>',
+              '<item name="colorPrimaryDark">#3f474f</item>',
+              '<item name="colorPrimaryVariant">#56677a</item>',
+              '<item name="colorPrimarySurface">#1b1e21</item>',
+              '<item name="colorSecondarySurface">#2d3238</item>',
+          ]
+          for token in expected_theme_tokens:
+              assert token in style_source, "Expected upstream theme token not found: " + token
+          style_source = style_source.replace('<item name="colorAccent">#0288d1</item>', '<item name="colorAccent">#00BFFF</item>')
+          style_source = style_source.replace('<item name="colorPrimary">#505963</item>', '<item name="colorPrimary">#34205F</item>')
+          style_source = style_source.replace('<item name="colorPrimaryDark">#3f474f</item>', '<item name="colorPrimaryDark">#100B22</item>')
+          style_source = style_source.replace('<item name="colorPrimaryVariant">#56677a</item>', '<item name="colorPrimaryVariant">#7655C8</item>')
+          style_source = style_source.replace('<item name="colorPrimarySurface">#1b1e21</item>', '<item name="colorPrimarySurface">#090D18</item>')
+          style_source = style_source.replace('<item name="colorSecondarySurface">#2d3238</item>', '<item name="colorSecondarySurface">#171D2B</item>')
+          assert '<item name="colorAccent">#00BFFF</item>' in style_source
+          assert '<item name="colorPrimary">#34205F</item>' in style_source
+          assert '<item name="colorPrimaryDark">#100B22</item>' in style_source
+          styles.write_text(style_source)
           main = app / "src/main/java/com/winlator/MainActivity.java"
           s = main.read_text()
-          assert 'preferences.getBoolean("show_shortcuts_first", false)' in s
-          main.write_text(s.replace('preferences.getBoolean("show_shortcuts_first", false)', 'preferences.getBoolean("show_shortcuts_first", true)', 1))
+          old = 'preferences.getBoolean("show_shortcuts_first", false)'
+          assert old in s, "Expected upstream startup preference not found"
+          s = s.replace(old, 'preferences.getBoolean("show_shortcuts_first", false)', 1)
+          # WFC-focused navigation: Containers is the workspace; retain input and settings tools.
+          marker = 'navigationView.setNavigationItemSelectedListener(this);'
+          assert marker in s
+          nav_patch = marker + '\n        navigationView.getMenu().findItem(R.id.menu_item_shortcuts).setVisible(false);\n        navigationView.getMenu().findItem(R.id.menu_item_about).setVisible(false);'
+          s = s.replace(marker, nav_patch, 1)
+          # Route startup and any stale Shortcuts request to Containers.
+          old_menu = 'int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : (showShortcutsFirst ? R.id.menu_item_shortcuts : R.id.menu_item_containers);'
+          assert old_menu in s, "Expected upstream startup menu routing expression not found"
+          s = s.replace(old_menu, 'int menuItemId = selectedMenuItemId == R.id.menu_item_input_controls || selectedMenuItemId == R.id.menu_item_settings ? selectedMenuItemId : R.id.menu_item_containers;', 1)
+          main.write_text(s)
+          import shutil
+          # Persist uncaught Java exceptions and startup breadcrumbs inside app-private storage.
+          crash_logger = app / "src/main/java/com/winlator/CrashLogger.java"
+          shutil.copyfile("build-support/CrashLogger.java", crash_logger)
+          main = app / "src/main/java/com/winlator/MainActivity.java"
+          main_source = main.read_text()
+          marker = "        super.onCreate(savedInstanceState);"
+          assert marker in main_source
+          main_source = main_source.replace(marker, marker + "\n        CrashLogger.install(this);\n        CrashLogger.event(this, \"MainActivity.onCreate entered\");", 1)
+          main.write_text(main_source)
+          s = main_source
+          # Keep the upstream RootFS payload and first-run installer intact.
+          # This restores the real Installing System Files flow required before containers can run.
+          # Detect Adreno 710 and newer models accurately.
+          gpu = app / "src/main/java/com/winlator/core/GPUHelper.java"
+          s = gpu.read_text()
+          old = 'Pattern.compile("adreno[^678]*([678][0-9]{2})", Pattern.CASE_INSENSITIVE)'
+          assert old in s, "Expected upstream Adreno detector not found"
+          gpu.write_text(s.replace(old, 'Pattern.compile("adreno[^0-9]*([0-9]{3})", Pattern.CASE_INSENSITIVE)', 1))
+          # Avoid decompressing the complete RootFS twice during first launch.
+          # The upstream getContentLength() performs a full archive scan before extraction,
+          # making first-run startup unnecessarily slow. Use one extraction pass and an
+          # indeterminate indicator; always close the dialog and persist diagnostics.
+          progress_dialog = app / "src/main/java/com/winlator/core/DownloadProgressDialog.java"
+          dialog_source = progress_dialog.read_text()
+          marker = "    public void setProgress(int progress) {"
+          assert marker in dialog_source, "Expected DownloadProgressDialog.setProgress not found"
+          field_marker = "    private Dialog dialog;"
+          assert field_marker in dialog_source, "Expected DownloadProgressDialog dialog field not found"
+          dialog_source = dialog_source.replace(field_marker, field_marker + chr(10) + "    private boolean indeterminate = false;", 1)
+          indeterminate_method = """    public void setIndeterminate(boolean indeterminate) {
+                  this.indeterminate = indeterminate;
+                  if (dialog != null && !dialog.isShowing()) {
+                      ((CircularProgressIndicator)dialog.findViewById(R.id.CircularProgressIndicator)).setIndeterminate(indeterminate);
+                  }
+              }
+
+          """
+          dialog_source = dialog_source.replace(marker, indeterminate_method + marker, 1)
+          progress_marker = "        setProgress(0);"
+          assert progress_marker in dialog_source, "Expected progress initialization not found"
+          dialog_source = dialog_source.replace(progress_marker, progress_marker + chr(10) + "        if (indeterminate) ((CircularProgressIndicator)dialog.findViewById(R.id.CircularProgressIndicator)).setIndeterminate(true);", 1)
+          progress_dialog.write_text(dialog_source)
+          installer = app / "src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          source = installer.read_text()
+          source = source.replace("import com.winlator.MainActivity;", "import com.winlator.MainActivity;" + chr(10) + "import com.winlator.CrashLogger;", 1)
+          start = source.index("    public static void install(final MainActivity activity) {")
+          end = source.index(chr(10) + "    public static void installIfNeeded", start)
+          replacement = """    public static void install(final MainActivity activity) {
+              AppUtils.keepScreenOn(activity);
+              RootFS rootFS = RootFS.find(activity);
+              final File rootDir = rootFS.getRootDir();
+
+              SettingsFragment.resetPreferenceVersions(activity);
+
+              final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
+              dialog.setIndeterminate(true);
+              dialog.show(R.string.installing_system_files);
+              Thread installer = new Thread(() -> {
+                  try {
+                      CrashLogger.event(activity, "RootFS installation started");
+                      clearRootDir(rootDir);
+                      boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, FILENAME, rootDir);
+                      if (success) {
+                          rootFS.createRFSVersionFile(LATEST_VERSION);
+                          resetContainerRFSVersions(activity);
+                          CrashLogger.event(activity, "RootFS installation completed");
+                      }
+                      else {
+                          CrashLogger.event(activity, "RootFS extraction returned false");
+                          AppUtils.showToast(activity, R.string.unable_to_install_system_files);
+                      }
+                  }
+                  catch (Throwable error) {
+                      CrashLogger.record(activity, "RootFS installation failed", error);
+                      AppUtils.showToast(activity, R.string.unable_to_install_system_files);
+                  }
+                  finally {
+                      dialog.closeOnUiThread();
+                  }
+              }, "Cybertron-RootFS-Install");
+              installer.start();
+          }
+          """
+          source = source[:start] + replacement + source[end:]
+          source = source.replace("import java.util.concurrent.atomic.AtomicLong;" + chr(10), "", 1)
+          installer.write_text(source)
+          progress_layout = app / "src/main/res/layout/download_progress_dialog.xml"
+          layout_source = progress_layout.read_text()
+          marker = '                    app:trackThickness="10dp"'
+          assert marker in layout_source, "Expected RootFS progress indicator layout not found"
+          # Material Components 1.4 CircularProgressIndicator is indeterminate by default.
+          # Do not add app:indeterminate: this pinned version does not declare that XML attribute.
+          marker = '                    android:id="@+id/TVProgress"'
+          assert marker in layout_source
+          layout_source = layout_source.replace(marker, marker + chr(10) + '                    android:visibility="gone"', 1)
+          progress_layout.write_text(layout_source)
+          # The WFC game importer and container bootstrap are withheld until a replacement runtime is available.
           PY
+          grep -q "com.cybertronrecomplabs.tfwfc" "$APP/build.gradle"
+          grep -q "Cybertron Recomp Labs : TF WFC" "$APP/src/main/res/values/strings.xml"
+          grep -q "cybertron_brand_mark" "$APP/src/main/AndroidManifest.xml"
+          test -s "$APP/src/main/res/drawable/cybertron_brand_mark.xml"
+          grep -q "setIndeterminate(boolean indeterminate)" "$APP/src/main/java/com/winlator/core/DownloadProgressDialog.java"
+          grep -q "dialog.setIndeterminate(true)" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          ! grep -q "getContentLength" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          grep -q "dialog.closeOnUiThread()" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          grep -q "CrashLogger.record" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          grep -q 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/AndroidManifest.xml"
+          grep -q '"com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/java/com/winlator/core/FileUtils.java"
+          ! grep -q '"com.winlator.FileProvider"' "$APP/src/main/java/com/winlator/core/FileUtils.java"
+          ! grep -q 'app:indeterminate=' "$APP/src/main/res/layout/download_progress_dialog.xml"
 
       - name: Build ARM64 debug APK
         working-directory: vendor/winlator/app
@@ -81,13 +274,25 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Verify APK identity and package artifact
+      - name: Verify package identity and APK
         shell: bash
         run: |
           set -euo pipefail
           APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          printf '%s\n' "$BADGING" | grep -F "versionCode='39' versionName='1.1.8'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'29'"
+          APK_BYTES="$(stat -c%s "$APK")"
+          test "$APK_BYTES" -lt $((300 * 1024 * 1024)) || { echo "APK exceeds the 300 MiB release ceiling" >&2; exit 1; }
+          unzip -l "$APK" | grep -F 'assets/rootfs.tzst'
+          unzip -l "$APK" | grep -F 'assets/rootfs_patches.tzst'
+          unzip -l "$APK" | grep -F 'assets/box64/box64-0.4.4.tzst'
+          unzip -l "$APK" | grep -F 'assets/box64/default.box64rc'
+          unzip -l "$APK" | grep -F 'assets/dxwrapper/dxvk-2.4.1.tzst'
+          unzip -l "$APK" | grep -F 'assets/wincomponents/direct3d.tzst'
+          unzip -l "$APK" | grep -F 'assets/pulseaudio.tzst'
           mkdir -p dist
           cp "$APK" dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
           sha256sum dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
