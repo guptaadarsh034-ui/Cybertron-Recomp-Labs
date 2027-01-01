@@ -127,7 +127,7 @@ jobs:
           # WFC-focused navigation: Containers is the workspace; retain input and settings tools.
           marker = 'navigationView.setNavigationItemSelectedListener(this);'
           assert marker in s
-          nav_patch = marker + '\\n        navigationView.getMenu().findItem(R.id.menu_item_shortcuts).setVisible(false);\\n        navigationView.getMenu().findItem(R.id.menu_item_about).setVisible(false);'
+          nav_patch = marker + "\n        navigationView.getMenu().findItem(R.id.menu_item_shortcuts).setVisible(false);\n        navigationView.getMenu().findItem(R.id.menu_item_about).setVisible(false);"'
           s = s.replace(marker, nav_patch, 1)
           # Route startup and any stale Shortcuts request to Containers.
           old_menu = 'int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : (showShortcutsFirst ? R.id.menu_item_shortcuts : R.id.menu_item_containers);'
