@@ -100,6 +100,21 @@ jobs:
           assert marker in s
           s = s.replace(marker, marker + '\n            WfcContainerBootstrapper.ensure(this);', 1)
           main.write_text(s)
+          # Detect Adreno 710 and newer models accurately.
+          gpu = app / "src/main/java/com/winlator/core/GPUHelper.java"
+          s = gpu.read_text()
+          old = 'Pattern.compile("adreno[^678]*([678][0-9]{2})", Pattern.CASE_INSENSITIVE)'
+          assert old in s, "Expected upstream Adreno detector not found"
+          gpu.write_text(s.replace(old, 'Pattern.compile("adreno[^0-9]*([0-9]{3})", Pattern.CASE_INSENSITIVE)', 1))
+          # Ensure WFC bootstrap also starts after storage permission is granted.
+          main = app / "src/main/java/com/winlator/MainActivity.java"
+          s = main.read_text()
+          old = "RootFSInstaller.installIfNeeded(this);"
+          assert s.count(old) >= 2, "Expected permission callback and normal startup installer calls"
+          callback = "if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {\n                RootFSInstaller.installIfNeeded(this);"
+          assert callback in s, "Expected storage permission callback not found"
+          s = s.replace(callback, callback + "\n                WfcContainerBootstrapper.ensure(this);", 1)
+          main.write_text(s)
           # Reject all non-WFC shortcuts from the visible launcher and launch path.
           shortcuts = app / "src/main/java/com/winlator/ShortcutsFragment.java"
           s = shortcuts.read_text()
@@ -136,6 +151,9 @@ jobs:
           APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          unzip -l "$APK" | grep -E 'assets/rootfs.tzst'
+          unzip -l "$APK" | grep -E 'assets/container_pattern.tzst'
+          unzip -l "$APK" | grep -E 'assets/box64/box64-.*tzst'
           mkdir -p dist
           cp "$APK" dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
           sha256sum dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
