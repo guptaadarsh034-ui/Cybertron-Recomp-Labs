@@ -1,0 +1,103 @@
+name: Build Cybertron WFC dedicated APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pc-compatibility]
+    paths:
+      - ".github/workflows/build-cybertron-wfc.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout dedicated Cybertron WFC source branch
+        uses: actions/checkout@v4
+        with:
+          ref: cybertron-wfc-remake
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install upstream Android toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Verify complete upstream source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f vendor/winlator/app/gradlew
+          test -f vendor/winlator/app/app/build.gradle
+          test -f vendor/winlator/app/app/src/main/cpp/CMakeLists.txt
+          test -d vendor/winlator/app/app/src/main/cpp/winlator
+          test -d vendor/winlator/app/app/src/main/cpp/vortekrenderer
+          test -d vendor/winlator/app/app/src/main/cpp/gladiorenderer
+          git -C vendor/winlator rev-parse HEAD
+          git -C vendor/winlator/app rev-parse HEAD
+
+      - name: Apply Cybertron app identity and WFC-first startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="vendor/winlator/app/app"
+          python3 - <<'PY'
+          from pathlib import Path
+          app = Path("vendor/winlator/app/app")
+          gradle = app / "build.gradle"
+          s = gradle.read_text()
+          assert "applicationId 'com.winlator'" in s
+          gradle.write_text(s.replace("applicationId 'com.winlator'", "applicationId 'com.cybertronrecomplabs.tfwfc'", 1))
+          manifest = app / "src/main/AndroidManifest.xml"
+          s = manifest.read_text()
+          assert 'android:authorities="com.winlator.FileProvider"' in s
+          manifest.write_text(s.replace('android:authorities="com.winlator.FileProvider"', 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
+          strings = app / "src/main/res/values/strings.xml"
+          s = strings.read_text()
+          assert '<string name="app_name">Winlator</string>' in s
+          strings.write_text(s.replace('<string name="app_name">Winlator</string>', '<string name="app_name">Cybertron Recomp Labs : TF WFC</string>', 1))
+          main = app / "src/main/java/com/winlator/MainActivity.java"
+          s = main.read_text()
+          assert 'preferences.getBoolean("show_shortcuts_first", false)' in s
+          main.write_text(s.replace('preferences.getBoolean("show_shortcuts_first", false)', 'preferences.getBoolean("show_shortcuts_first", true)', 1))
+          PY
+
+      - name: Build ARM64 debug APK
+        working-directory: vendor/winlator/app
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK identity and package artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="vendor/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cybertronrecomplabs.tfwfc'"
+          mkdir -p dist
+          cp "$APK" dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+          sha256sum dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+          ls -lh dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+
+      - name: Upload Cybertron APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cybertron-recomp-labs-tf-wfc-arm64-debug
+          path: dist/Cybertron-Recomp-Labs-TF-WFC-arm64-debug.apk
+          if-no-files-found: error
+          retention-days: 14
