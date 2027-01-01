@@ -2,6 +2,7 @@ package com.winlator;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
@@ -13,14 +14,21 @@ import com.winlator.xenvironment.RootFS;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /** Creates and activates the single managed WFC container after RootFS is ready. */
 public final class WfcContainerBootstrapper {
     private static final String MARKER = "cybertronWfcOnly";
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    private static final AtomicBoolean STARTED = new AtomicBoolean(false);
+    private static long setupStartedAt;
 
     private WfcContainerBootstrapper() {}
 
     public static void ensure(MainActivity activity) {
+        if (!STARTED.compareAndSet(false, true)) return;
+        setupStartedAt = SystemClock.elapsedRealtime();
+        CrashLogger.event(activity, "WFC bootstrap requested");
         waitForRootFS(activity, 0);
     }
 
@@ -30,15 +38,18 @@ public final class WfcContainerBootstrapper {
             createIfMissing(activity);
             return;
         }
-        if (attempt < 120) {
+        if (attempt < 400) {
             HANDLER.postDelayed(() -> waitForRootFS(activity, attempt + 1), 1500);
         }
         else {
+            STARTED.set(false);
+            CrashLogger.event(activity, "WFC bootstrap stopped waiting for RootFS after 10 minutes");
             AppUtils.showToast(activity, "Cybertron setup: system files are not ready. Reopen the app after installation.");
         }
     }
 
     private static void createIfMissing(MainActivity activity) {
+        CrashLogger.event(activity, "WFC RootFS ready; checking container template");
         ContainerManager manager = new ContainerManager(activity);
         short adrenoModel = GPUHelper.getAdrenoModelId(activity);
         // Conservative defaults: 6xx starts at 540p; 7xx/8xx starts at 720p.
@@ -60,6 +71,8 @@ public final class WfcContainerBootstrapper {
                         adrenoModel >= 600 ? "snapdragon-6-compatibility" : "generic-vulkan-safe");
                 existing.saveData();
                 manager.activateContainer(existing);
+                CrashLogger.event(activity, "Existing WFC container reused in " + (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
+                STARTED.set(false);
                 return;
             }
         }
@@ -83,18 +96,25 @@ public final class WfcContainerBootstrapper {
             profile.put("cybertronResolution", screenSize);
             profile.put("cybertronGraphicsDriver", graphicsDriver);
             data.put("extraData", profile);
+            CrashLogger.event(activity, "WFC container prefix extraction started");
             manager.createContainerAsync(data, container -> {
                 if (container == null) {
+                    CrashLogger.event(activity, "WFC container prefix extraction failed");
+                    STARTED.set(false);
                     AppUtils.showToast(activity, "Cybertron WFC container creation failed.");
                     return;
                 }
                 container.putExtra(MARKER, "1");
                 container.saveData();
                 manager.activateContainer(container);
+                CrashLogger.event(activity, "WFC container prefix ready in " + (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
+                STARTED.set(false);
                 AppUtils.showToast(activity, "Cybertron WFC container is ready.");
             });
         }
         catch (JSONException e) {
+            CrashLogger.record(activity, "WFC container configuration failed", e);
+            STARTED.set(false);
             AppUtils.showToast(activity, "Cybertron WFC container configuration failed.");
         }
     }
