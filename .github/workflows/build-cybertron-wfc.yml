@@ -80,6 +80,12 @@ jobs:
           old = 'android:authorities="com.winlator.FileProvider"'
           assert old in s, "Expected upstream FileProvider authority not found"
           manifest.write_text(s.replace(old, 'android:authorities="com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
+          # Keep the Java FileProvider caller in sync with the renamed manifest authority.
+          file_utils = app / "src/main/java/com/winlator/core/FileUtils.java"
+          file_utils_source = file_utils.read_text()
+          old_authority = '"com.winlator.FileProvider"'
+          assert old_authority in file_utils_source, "Expected upstream FileProvider authority in FileUtils not found"
+          file_utils.write_text(file_utils_source.replace(old_authority, '"com.cybertronrecomplabs.tfwfc.FileProvider"', 1))
           strings = app / "src/main/res/values/strings.xml"
           s = strings.read_text()
           old = '<string name="app_name">Winlator</string>'
@@ -239,6 +245,8 @@ jobs:
           test -s "$APP/src/main/res/drawable/cybertron_brand_mark.xml"
           grep -q "setIndeterminate(boolean indeterminate)" "$APP/src/main/java/com/winlator/core/DownloadProgressDialog.java"
           grep -q "dialog.setIndeterminate(true)" "$APP/src/main/java/com/winlator/xenvironment/RootFSInstaller.java"
+          grep -q '"com.cybertronrecomplabs.tfwfc.FileProvider"' "$APP/src/main/java/com/winlator/core/FileUtils.java"
+          ! grep -q '"com.winlator.FileProvider"' "$APP/src/main/java/com/winlator/core/FileUtils.java"
           ! grep -q 'app:indeterminate=' "$APP/src/main/res/layout/download_progress_dialog.xml"
 
       - name: Build ARM64 debug APK
