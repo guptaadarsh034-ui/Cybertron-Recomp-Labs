@@ -69,6 +69,8 @@ jobs:
           s = s.replace(old, "applicationId 'com.cybertronrecomplabs.tfwfc'", 1)
           # Cybertron release numbering: increment versionCode and set branded versionName.
           assert "versionCode 34" in s, "Expected pinned upstream versionCode not found"
+          assert "minSdkVersion 26" in s, "Expected pinned upstream minSdkVersion not found"
+          s = s.replace("minSdkVersion 26", "minSdkVersion 29", 1)
           assert 'versionName "11.3"' in s, "Expected pinned upstream versionName not found"
           s = s.replace("versionCode 34", "versionCode 35", 1)
           s = s.replace('versionName "11.3"', 'versionName "1.1.4"', 1)
