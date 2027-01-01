@@ -131,8 +131,8 @@ jobs:
           s = s.replace(marker, nav_patch, 1)
           # Route startup and any stale Shortcuts request to Containers.
           old_menu = 'int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : (showShortcutsFirst ? R.id.menu_item_shortcuts : R.id.menu_item_containers);'
-          if old_menu in s:
-              s = s.replace(old_menu, 'int menuItemId = selectedMenuItemId == R.id.menu_item_input_controls || selectedMenuItemId == R.id.menu_item_settings ? selectedMenuItemId : R.id.menu_item_containers;', 1)
+          assert old_menu in s, "Expected upstream startup menu routing expression not found"
+          s = s.replace(old_menu, 'int menuItemId = selectedMenuItemId == R.id.menu_item_input_controls || selectedMenuItemId == R.id.menu_item_settings ? selectedMenuItemId : R.id.menu_item_containers;', 1)
           main.write_text(s)
           import shutil
           # Persist uncaught Java exceptions and startup breadcrumbs inside app-private storage.
