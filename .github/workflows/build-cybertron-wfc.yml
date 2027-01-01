@@ -163,27 +163,6 @@ jobs:
           assert old in s, "Expected upstream Adreno detector not found"
           gpu.write_text(s.replace(old, 'Pattern.compile("adreno[^0-9]*([0-9]{3})", Pattern.CASE_INSENSITIVE)', 1))
           # The WFC game importer and container bootstrap are withheld until a replacement runtime is available.
-          # Reject all non-WFC shortcuts from the visible launcher and launch path.
-          shortcuts = app / "src/main/java/com/winlator/ShortcutsFragment.java"
-          s = shortcuts.read_text()
-          marker = 'ArrayList<Shortcut> shortcuts = manager.loadShortcuts(selectedFolder);'
-          assert marker in s
-          s = s.replace(marker, marker + '''
-                  shortcuts.removeIf(shortcut -> {
-                      String candidate = (shortcut.name + " " + (shortcut.path != null ? shortcut.path : "")).toLowerCase(java.util.Locale.ROOT);
-                      boolean managedWfcContainer = "1".equals(shortcut.container.getExtra("cybertronWfcOnly"));
-                      return !(managedWfcContainer || candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"));
-                  });''', 1)
-          marker = 'private void runFromShortcut(Shortcut shortcut) {'
-          assert marker in s
-          s = s.replace(marker, marker + '''
-              String candidate = (shortcut.name + " " + (shortcut.path != null ? shortcut.path : "")).toLowerCase(java.util.Locale.ROOT);
-              boolean managedWfcContainer = "1".equals(shortcut.container.getExtra("cybertronWfcOnly"));
-              if (!(managedWfcContainer || candidate.contains("transformers war for cybertron") || candidate.contains("twfc.exe"))) {
-                  AppUtils.showToast(getContext(), "Only Transformers: War for Cybertron is supported in this app.");
-                  return;
-              }''', 1)
-          shortcuts.write_text(s)
           PY
           grep -q "com.cybertronrecomplabs.tfwfc" "$APP/build.gradle"
           grep -q "Cybertron Recomp Labs : TF WFC" "$APP/src/main/res/values/strings.xml"
