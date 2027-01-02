@@ -73,6 +73,7 @@ public final class WfcContainerBootstrapper {
         BOOTSTRAP_EXECUTOR.execute(() -> {
             if (!STARTED.get()) {
                 ensure(activity);
+                if (onComplete != null) activity.runOnUiThread(onComplete);
                 return;
             }
             CrashLogger.event(activity, "RootFS ready callback received; provisioning WFC container");
@@ -175,6 +176,7 @@ public final class WfcContainerBootstrapper {
                         (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
                 STARTED.set(false);
                 showToast(activity, "Cybertron WFC container is ready.");
+                if (onComplete != null) activity.runOnUiThread(onComplete);
             });
         }
         catch (JSONException e) {
