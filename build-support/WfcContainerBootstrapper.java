@@ -66,6 +66,7 @@ public final class WfcContainerBootstrapper {
         if (activity == null || activity.isFinishing()) {
             WAITING_FOR_ROOTFS = false;
             STARTED.set(false);
+            if (onComplete != null) onComplete.run();
             return;
         }
         WAITING_FOR_ROOTFS = false;
