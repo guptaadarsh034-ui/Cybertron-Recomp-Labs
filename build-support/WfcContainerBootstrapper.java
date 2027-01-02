@@ -47,7 +47,7 @@ public final class WfcContainerBootstrapper {
             }
             try {
                 if (RootFS.find(activity).isValid()) {
-                    createIfMissing(activity);
+                    createIfMissing(activity, null);
                 }
                 else {
                     WAITING_FOR_ROOTFS = true;
@@ -62,7 +62,7 @@ public final class WfcContainerBootstrapper {
     }
 
     /** Called directly by RootFSInstaller after a successful extraction. */
-    public static void onRootFSReady(MainActivity activity) {
+    public static void onRootFSReady(MainActivity activity, Runnable onComplete) {
         if (activity == null || activity.isFinishing()) {
             WAITING_FOR_ROOTFS = false;
             STARTED.set(false);
@@ -75,7 +75,7 @@ public final class WfcContainerBootstrapper {
                 return;
             }
             CrashLogger.event(activity, "RootFS ready callback received; provisioning WFC container");
-            createIfMissing(activity);
+            createIfMissing(activity, onComplete);
         });
     }
 
@@ -92,9 +92,10 @@ public final class WfcContainerBootstrapper {
         });
     }
 
-    private static void createIfMissing(MainActivity activity) {
+    private static void createIfMissing(MainActivity activity, Runnable onComplete) {
         if (activity.isFinishing()) {
             STARTED.set(false);
+            if (onComplete != null) onComplete.run();
             return;
         }
         long phaseStartedAt = SystemClock.elapsedRealtime();
@@ -135,6 +136,7 @@ public final class WfcContainerBootstrapper {
                             (SystemClock.elapsedRealtime() - phaseStartedAt) + " ms; total " +
                             (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
                     STARTED.set(false);
+                    if (onComplete != null) onComplete.run();
                     return;
                 }
             }
@@ -162,6 +164,7 @@ public final class WfcContainerBootstrapper {
                     CrashLogger.event(activity, "WFC container prefix extraction failed");
                     STARTED.set(false);
                     showToast(activity, "Cybertron WFC container creation failed.");
+                    if (onComplete != null) onComplete.run();
                     return;
                 }
                 container.putExtra(MARKER, "1");
@@ -177,11 +180,13 @@ public final class WfcContainerBootstrapper {
             CrashLogger.record(activity, "WFC container configuration failed", e);
             STARTED.set(false);
             showToast(activity, "Cybertron WFC container configuration failed.");
+            if (onComplete != null) onComplete.run();
         }
         catch (Throwable error) {
             CrashLogger.record(activity, "WFC container bootstrap failed", error);
             STARTED.set(false);
             showToast(activity, "Cybertron WFC startup failed. Check diagnostics.");
+            if (onComplete != null) onComplete.run();
         }
     }
 }
