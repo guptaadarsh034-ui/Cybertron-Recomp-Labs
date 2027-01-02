@@ -85,16 +85,16 @@ public final class WfcContainerBootstrapper {
 
         for (Container existing : manager.getContainers()) {
             if ("1".equals(existing.getExtra(MARKER))) {
-                boolean changed = false;
-                if (!screenSize.equals(existing.getScreenSize())) {
-                    existing.setScreenSize(screenSize);
-                    changed = true;
-                }
-                if (!graphicsDriver.equals(existing.getGraphicsDriver())) {
-                    existing.setGraphicsDriver(graphicsDriver);
-                    changed = true;
-                }
-                if (changed) existing.saveData();
+                existing.setScreenSize(screenSize);
+                existing.setGraphicsDriver(graphicsDriver);
+                existing.setDXWrapper(Container.DEFAULT_DXWRAPPER);
+                existing.setEnvVars(Container.DEFAULT_ENV_VARS);
+                existing.setBox64Preset(Box64Preset.INTERMEDIATE);
+                existing.putExtra("cybertronGpuModel", String.valueOf(adrenoModel));
+                existing.putExtra("cybertronResolution", screenSize);
+                existing.putExtra("cybertronGraphicsDriver", graphicsDriver);
+                existing.putExtra("cybertronProfile", profileName);
+                existing.saveData();
                 manager.activateContainer(existing);
                 CrashLogger.event(activity, "Existing WFC container reused in " +
                         (SystemClock.elapsedRealtime() - setupStartedAt) + " ms; profile=" + profileName);
