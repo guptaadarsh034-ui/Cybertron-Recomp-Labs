@@ -1,7 +1,5 @@
 package com.winlator;
 
-import android.os.Handler;
-import android.os.Looper;
 import android.os.SystemClock;
 
 import com.winlator.container.Container;
@@ -16,11 +14,14 @@ import org.json.JSONObject;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Creates and activates the single managed WFC container after RootFS is ready. */
+/**
+ * Provisions one WFC container. RootFS completion is event-driven: no main-thread
+ * polling loop and no ten-minute wait timer.
+ */
 public final class WfcContainerBootstrapper {
     private static final String MARKER = "cybertronWfcOnly";
-    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
+    private static volatile boolean WAITING_FOR_ROOTFS = false;
     private static long setupStartedAt;
 
     private WfcContainerBootstrapper() {}
@@ -29,58 +30,74 @@ public final class WfcContainerBootstrapper {
         if (!STARTED.compareAndSet(false, true)) return;
         setupStartedAt = SystemClock.elapsedRealtime();
         CrashLogger.event(activity, "WFC bootstrap requested");
-        waitForRootFS(activity, 0);
-    }
-
-    private static void waitForRootFS(MainActivity activity, int attempt) {
         if (activity.isFinishing()) {
             STARTED.set(false);
-            CrashLogger.event(activity, "WFC bootstrap cancelled because the activity is finishing");
             return;
         }
         if (RootFS.find(activity).isValid()) {
             createIfMissing(activity);
-            return;
-        }
-        if (attempt < 400) {
-            if (attempt > 0 && attempt % 20 == 0) {
-                CrashLogger.event(activity, "Still waiting for RootFS after " +
-                        ((SystemClock.elapsedRealtime() - setupStartedAt) / 1000) +
-                        " seconds; poll=" + attempt);
-            }
-            HANDLER.postDelayed(() -> waitForRootFS(activity, attempt + 1), 1500);
         }
         else {
-            STARTED.set(false);
-            CrashLogger.event(activity, "WFC bootstrap stopped waiting for RootFS after 10 minutes");
-            AppUtils.showToast(activity, "Cybertron setup: system files are not ready. Reopen the app after installation.");
+            WAITING_FOR_ROOTFS = true;
+            CrashLogger.event(activity, "WFC bootstrap waiting for RootFS installer completion callback");
         }
     }
 
+    /** Called directly by RootFSInstaller after a successful extraction. */
+    public static void onRootFSReady(MainActivity activity) {
+        if (activity == null || activity.isFinishing()) {
+            WAITING_FOR_ROOTFS = false;
+            STARTED.set(false);
+            return;
+        }
+        WAITING_FOR_ROOTFS = false;
+        if (!STARTED.get()) {
+            ensure(activity);
+            return;
+        }
+        CrashLogger.event(activity, "RootFS ready callback received; provisioning WFC container");
+        createIfMissing(activity);
+    }
+
+    /** Releases the startup guard if RootFS extraction fails. */
+    public static void onRootFSInstallFailed(MainActivity activity) {
+        WAITING_FOR_ROOTFS = false;
+        STARTED.set(false);
+        if (activity != null) CrashLogger.event(activity, "WFC bootstrap released after RootFS installation failure");
+    }
+
     private static void createIfMissing(MainActivity activity) {
+        if (activity.isFinishing()) {
+            STARTED.set(false);
+            return;
+        }
         CrashLogger.event(activity, "WFC RootFS ready; checking container template");
         ContainerManager manager = new ContainerManager(activity);
         short adrenoModel = GPUHelper.getAdrenoModelId(activity);
-        // Conservative defaults: 6xx starts at 540p; 7xx/8xx starts at 720p.
-        // Turnip is selected only when an Adreno model is positively identified.
-        String screenSize = "960x540";
+        String screenSize = adrenoModel >= 800 ? "1280x720" :
+                adrenoModel >= 700 ? "960x540" :
+                adrenoModel >= 600 ? "960x540" : "800x450";
         String graphicsDriver = com.winlator.container.GraphicsDrivers.getDefaultDriver(activity);
+        String profileName = adrenoModel >= 800 ? "snapdragon-8-high" :
+                adrenoModel >= 700 ? "snapdragon-7-balanced" :
+                adrenoModel >= 600 ? "snapdragon-6-compatibility" :
+                "generic-vulkan-safe";
+
         for (Container existing : manager.getContainers()) {
             if ("1".equals(existing.getExtra(MARKER))) {
-                existing.setScreenSize(screenSize);
-                existing.setGraphicsDriver(graphicsDriver);
-                existing.setDXWrapper(Container.DEFAULT_DXWRAPPER);
-                existing.setEnvVars(Container.DEFAULT_ENV_VARS);
-                existing.setBox64Preset(Box64Preset.INTERMEDIATE);
-                existing.putExtra("cybertronGpuModel", String.valueOf(adrenoModel));
-                existing.putExtra("cybertronResolution", screenSize);
-                existing.putExtra("cybertronGraphicsDriver", graphicsDriver);
-                existing.putExtra("cybertronProfile", adrenoModel >= 800 ? "snapdragon-8-high" :
-                        adrenoModel >= 700 ? "snapdragon-7-balanced" :
-                        adrenoModel >= 600 ? "snapdragon-6-compatibility" : "generic-vulkan-safe");
-                existing.saveData();
+                boolean changed = false;
+                if (!screenSize.equals(existing.getScreenSize())) {
+                    existing.setScreenSize(screenSize);
+                    changed = true;
+                }
+                if (!graphicsDriver.equals(existing.getGraphicsDriver())) {
+                    existing.setGraphicsDriver(graphicsDriver);
+                    changed = true;
+                }
+                if (changed) existing.saveData();
                 manager.activateContainer(existing);
-                CrashLogger.event(activity, "Existing WFC container reused in " + (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
+                CrashLogger.event(activity, "Existing WFC container reused in " +
+                        (SystemClock.elapsedRealtime() - setupStartedAt) + " ms; profile=" + profileName);
                 STARTED.set(false);
                 return;
             }
@@ -99,13 +116,11 @@ public final class WfcContainerBootstrapper {
             JSONObject profile = new JSONObject();
             profile.put(MARKER, "1");
             profile.put("cybertronGpuModel", String.valueOf(adrenoModel));
-            profile.put("cybertronProfile", adrenoModel >= 800 ? "snapdragon-8-high" :
-                    adrenoModel >= 700 ? "snapdragon-7-balanced" :
-                    adrenoModel >= 600 ? "snapdragon-6-compatibility" : "generic-vulkan-safe");
+            profile.put("cybertronProfile", profileName);
             profile.put("cybertronResolution", screenSize);
             profile.put("cybertronGraphicsDriver", graphicsDriver);
             data.put("extraData", profile);
-            CrashLogger.event(activity, "WFC container prefix extraction started");
+            CrashLogger.event(activity, "WFC container prefix extraction started; profile=" + profileName);
             manager.createContainerAsync(data, container -> {
                 if (container == null) {
                     CrashLogger.event(activity, "WFC container prefix extraction failed");
@@ -116,7 +131,8 @@ public final class WfcContainerBootstrapper {
                 container.putExtra(MARKER, "1");
                 container.saveData();
                 manager.activateContainer(container);
-                CrashLogger.event(activity, "WFC container prefix ready in " + (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
+                CrashLogger.event(activity, "WFC container prefix ready in " +
+                        (SystemClock.elapsedRealtime() - setupStartedAt) + " ms");
                 STARTED.set(false);
                 AppUtils.showToast(activity, "Cybertron WFC container is ready.");
             });
